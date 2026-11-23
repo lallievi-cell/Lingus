@@ -490,6 +490,26 @@ export function targetPresentation(
           ? 'Consegna 5 unità di cibo vegetale, poi ripeti Addomesticare · Preda · Qui su questo recinto per riprendere l’allevamento.'
           : 'Consegna cibo vegetale, poi ripeti Addomesticare · Preda · Qui su questo recinto per riprendere l’allevamento.',
       };
+    if (building && isWorldPointRevealed(state, building.x, building.y))
+      return {
+        label: BUILDING_NAMES[building.kind],
+        stage:
+          building.hp <= 0
+            ? 'Distrutto'
+            : building.completed === false
+              ? 'In costruzione'
+              : building.active
+                ? 'Completato'
+                : 'Inattivo',
+        kind: 'landmark',
+        description:
+          building.active &&
+          building.hp > 0 &&
+          building.completed !== false &&
+          (building.kind === 'hut' || building.kind === 'house')
+            ? 'Offre riparo durante il riposo.'
+            : '',
+      };
   }
   return null;
 }

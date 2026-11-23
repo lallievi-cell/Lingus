@@ -1,4 +1,4 @@
-import { issueCommand } from './engine';
+import { issueCommand, type CommandTrace } from './engine';
 import { SEASON_TEMPERATURES } from './content';
 import { getSeason } from './simulation';
 import { distance, isPlayerBuilding } from './runtime';
@@ -61,7 +61,7 @@ export function tribeRecallDestination(state: GameState): Target {
 
 /** One real spoken movement order. Calling this does not bypass the language,
  * law, Voice, cargo or physical travel rules. Children remain autonomous. */
-export function recallTribe(state: GameState): GameState {
+export function recallTribe(state: GameState, trace?: CommandTrace): GameState {
   if (
     !state.started ||
     state.gameOver ||
@@ -76,5 +76,6 @@ export function recallTribe(state: GameState): GameState {
     tribeRecallDestination(state),
     undefined,
     allAdultsAnchor(state),
+    trace,
   );
 }

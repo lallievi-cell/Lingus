@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import {
   Crosshair,
   Minus,
@@ -26,6 +26,8 @@ import {
   UNIT_ART_SCALE,
 } from './mapDrawing';
 import { getGroundPiles } from './mapResourceLayout';
+import type { MapOrderFeedback } from './mapOrderFeedback';
+import type { AudioListener } from '../audio/worldAudio';
 import { getCustodianStatuses } from '../game/custodianStatus';
 import { getLifeStage } from '../game/demography';
 import {
@@ -48,7 +50,9 @@ import { createMapChartPainter } from './mapChart';
 import { getVisibleWorldTargets } from './visibleWorldTargets';
 import { VisibleWorldTargets } from './VisibleWorldTargets';
 import { targetBiomePresentation } from './biomePresentation';
+import { MapTargetEmblem } from './MapTargetEmblem';
 import { BoatPanel } from './BoatPanel';
+import { BuildingWorkStatus } from './WorkStatus';
 import { unitIsSeatedAboard } from './mapMaritimeArt';
 import { hasPhysicalCamp } from '../game/physicalCamp';
 import { worldRegionLabel } from './WorldAtlas';
@@ -56,6 +60,7 @@ import './WorldMap.css';
 
 interface WorldMapProps {
   state: GameState;
+  audioListener?: RefObject<AudioListener | null>;
   selectedTarget: WorldTarget | null;
   onSelect: (target: WorldTarget) => void;
   onSelectGroupAnchor?: (target: WorldTarget) => void;
@@ -64,17 +69,14 @@ interface WorldMapProps {
   onSpark?: (sparkId: string) => void;
   onInspectStocks?: () => void;
   onOpenAtlas?: () => void;
-  onPrepareMaritime?: (tokens: string[], destination?: Target, groupAnchor?: Target) => void;
+  onPreparePhrase?: (tokens: string[], destination?: Target, groupAnchor?: Target) => void;
+  onFocusTarget?: (target: Target) => void;
   groupAnchor?: WorldTarget | null;
   isGroupActive?: boolean;
-  orderFeedback?: {
-    from: { x: number; y: number }[];
-    to: { x: number; y: number };
-    time: number;
-  } | null;
+  orderFeedback?: MapOrderFeedback | null;
   focusRequest?: { x: number; y: number; nonce: number };
   mobileDetailsOpen?: boolean;
-  onMobileDetailsOpenChange?: (open: boolean) => void;
+  onMobileDetailsOpenChange?: (open: boolean, restoreFocus?: boolean) => void;
 }
 
 type View = { zoom: number; centerX: number; centerY: number };
@@ -212,6 +214,7 @@ function liveMapChoice(state: GameState, target: WorldTarget): WorldTarget | nul
 
 export function WorldMap({
   state,
+  audioListener,
   selectedTarget,
   onSelect,
   onSelectGroupAnchor,
@@ -220,7 +223,8 @@ export function WorldMap({
   onSpark,
   onInspectStocks,
   onOpenAtlas,
-  onPrepareMaritime,
+  onPreparePhrase,
+  onFocusTarget,
   groupAnchor = null,
   isGroupActive = false,
   orderFeedback = null,
@@ -893,15 +897,30 @@ export function WorldMap({
       centerX: regionFocus(stateRef.current).x,
       centerY: regionFocus(stateRef.current).y,
     });
-  const focusCandidate = hovered && hovered.type !== 'point' ? hovered : selectedTarget;
+  const focusCandidate = selectedTarget ?? hovered;
   const focusedTarget =
     focusCandidate?.type === 'boat' ? liveMapChoice(state, focusCandidate) : focusCandidate;
   const label = targetLabel(state, focusedTarget ?? null);
   const details = targetPresentation(state, focusedTarget ?? null);
   const showTargetCard = !!details && (mobileDetailsOpen === undefined || mobileDetailsOpen);
+  const inspectedBuilding =
+    selectedTarget?.type === 'building'
+      ? state.buildings.find((building) => building.id === selectedTarget.id)
+      : undefined;
+  const maritimeDetails =
+    state.mapGeneration?.maritimeRules === 1 &&
+    (focusedTarget?.type === 'boat' ||
+      (focusedTarget?.type === 'building' &&
+        state.buildings.some(
+          (building) => building.id === focusedTarget.id && building.kind === 'harbor',
+        )));
   const biomeDetails =
     focusedTarget === selectedTarget ? targetBiomePresentation(state, selectedTarget) : null;
   const transform = getTransform();
+  const { centerX, centerY } = transform;
+  useEffect(() => {
+    if (audioListener) audioListener.current = { x: centerX, y: centerY };
+  }, [audioListener, centerX, centerY]);
   const targetMapY = focusedTarget
     ? focusedTarget.y * WORLD_Y * transform.scale + transform.y
     : size.height / 2;
@@ -1326,7 +1345,8 @@ export function WorldMap({
       </div>
       {showTargetCard && details && (
         <div
-          className={`lingus-world__target-card ${biomeDetails ? 'has-biome-details' : ''} ${onMobileDetailsOpenChange ? 'has-dismiss-control' : ''} ${state.mapGeneration?.maritimeRules === 1 && (focusedTarget?.type === 'boat' || (focusedTarget?.type === 'building' && state.buildings.some((building) => building.id === focusedTarget.id && building.kind === 'harbor'))) ? 'has-maritime-controls' : ''}`}
+          className={`lingus-world__target-card ${biomeDetails ? 'has-biome-details' : ''} ${onMobileDetailsOpenChange ? 'has-dismiss-control' : ''} ${maritimeDetails ? 'has-maritime-controls' : ''} ${inspectedBuilding ? 'has-building-controls' : ''}`}
+          id={onMobileDetailsOpenChange ? 'map-target-details' : undefined}
           role="status"
           aria-label="Dettagli del bersaglio"
           tabIndex={0}
@@ -1334,7 +1354,7 @@ export function WorldMap({
             if (event.key === 'Escape' && onMobileDetailsOpenChange) {
               event.preventDefault();
               event.stopPropagation();
-              onMobileDetailsOpenChange(false);
+              onMobileDetailsOpenChange(false, true);
               return;
             }
             if (
@@ -1353,26 +1373,31 @@ export function WorldMap({
           style={{ '--target-map-y': `${targetMapY}px` } as React.CSSProperties}
           data-mobile-placement={mobileCardPlacement}
         >
-          {onMobileDetailsOpenChange && (
-            <button
-              type="button"
-              className="lingus-world__target-close"
-              aria-label="Chiudi dettagli del bersaglio"
-              onClick={() => onMobileDetailsOpenChange(false)}
-            >
-              <X size={15} />
-            </button>
-          )}
-          <span className="lingus-world__target-stage">{details.stage}</span>
-          <strong>{details.label}</strong>
-          <p>{details.description}</p>
-          {details.hint && <small>{details.hint}</small>}
+          <div className="lingus-world__target-heading">
+            <MapTargetEmblem target={focusedTarget} kind={details.kind} />
+            <div className="lingus-world__target-identity">
+              <strong>{details.label}</strong>
+              <span className="lingus-world__target-stage">{details.stage}</span>
+            </div>
+            {onMobileDetailsOpenChange && (
+              <button
+                type="button"
+                className="lingus-world__target-close"
+                aria-label="Chiudi dettagli del bersaglio"
+                onClick={() => onMobileDetailsOpenChange(false, true)}
+              >
+                <X size={16} />
+              </button>
+            )}
+          </div>
+          {details.description && <p>{details.description}</p>}
+          {details.hint && <small className="lingus-world__target-guidance">{details.hint}</small>}
           {focusedTarget &&
             (focusedTarget.type === 'boat' || focusedTarget.type === 'building') && (
               <BoatPanel
                 state={state}
                 target={focusedTarget}
-                onPrepare={onPrepareMaritime}
+                onPrepare={onPreparePhrase}
                 cargoChoice={boatCargoChoice}
                 onCargoChoiceChange={setBoatCargoChoice}
               />
@@ -1383,6 +1408,18 @@ export function WorldMap({
               {focusedTarget?.type !== 'point' && <p>{biomeDetails.description}</p>}
               <p>{biomeDetails.movement}</p>
               {biomeDetails.farming && <p>{biomeDetails.farming}</p>}
+            </details>
+          )}
+          {inspectedBuilding && (
+            <details className="map-building-details" key={inspectedBuilding.id}>
+              <summary>Incarichi e manutenzione</summary>
+              <BuildingWorkStatus
+                state={state}
+                building={inspectedBuilding}
+                showName={false}
+                onFocus={onFocusTarget}
+                onCompose={onPreparePhrase}
+              />
             </details>
           )}
         </div>

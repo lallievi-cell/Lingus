@@ -78,10 +78,6 @@
   color: inherit;
 }
 
-.app .map-toolbar > span > .status-dot {
-  display: none;
-}
-
 .app .map-toolbar .compact-speed {
   display: none;
 }

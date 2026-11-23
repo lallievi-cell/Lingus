@@ -232,16 +232,6 @@
 .selected-work-details {
   margin: 10px 16px;
 }
-.map-work-details {
-  padding: 8px 12px;
-  border-top: 1px solid #d6dac7;
-}
-.map-work-details .work-status {
-  padding: 8px 10px;
-}
-.map-work-details .qol-actions {
-  gap: 10px;
-}
 .map-toolbar .preparation-button {
   width: auto;
   display: inline-flex;

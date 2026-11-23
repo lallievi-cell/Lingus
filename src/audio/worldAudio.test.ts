@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { createCoastGeometry } from '../game/coastGeometry';
 import { createGame, issueCommand, tick } from '../game/engine';
+import { createRiverArtGeometry } from '../game/riverGeometry';
+import { sectorIndex } from '../game/worldDimensions';
 import { GameWorldAudioEvents, soundscapeFrame } from './worldAudio';
 
 function scene() {
@@ -158,6 +161,49 @@ describe('real world sound observation', () => {
 });
 
 describe('the real camp soundscape', () => {
+  it('places a real catch to the right of the listener in the explored eastern region', () => {
+    const state = createGame(42, 'classic', 'random', 1000);
+    state.started = true;
+    state.paused = false;
+    state.time = 20;
+    const unit = state.units[0];
+    Object.assign(unit, { x: 574, y: 550, lastEventAt: {}, targetId: 'fishery' });
+    state.entities = [
+      { id: 'fishery', kind: 'fishery', x: 574, y: 550, amount: 50, hp: 100, maxHp: 100 },
+    ];
+    state.sectors.forEach((sector) => (sector.explored = sector.x === 5 && sector.y === 5));
+    const events = new GameWorldAudioEvents();
+    expect(events.observe(state, true)).toEqual([]);
+    state.time += 0.25;
+    unit.lastEventAt!['WORK:V_04'] = state.time;
+    unit.carry = { resource: 'fish', amount: 1 };
+    expect(events.observe(state, true)).toEqual([{ kind: 'fishing', volume: 0.6, pan: 0.8 }]);
+    state.sectors.forEach((sector) => (sector.explored = false));
+    state.time++;
+    unit.lastEventAt!.DELIVERY = state.time;
+    expect(events.observe(state, true)).toEqual([]);
+  });
+
+  it('distinguishes the physical shoreline from a river and keeps both quiet in unexplored areas', () => {
+    const state = createGame(42, 'classic', 'random', 1000);
+    const coast = createCoastGeometry(state)!;
+    const shore = coast.points[5];
+    const river = createRiverArtGeometry(state).points;
+    const riverPoint = river[Math.floor(river.length / 2)];
+    const reveal = (point: { x: number; y: number }) =>
+      state.sectors.forEach((sector) => {
+        sector.explored =
+          sector.x === sectorIndex(state, point.x) && sector.y === sectorIndex(state, point.y);
+      });
+    state.sectors.forEach((sector) => (sector.explored = false));
+    expect(soundscapeFrame(state, shore).water).toBeUndefined();
+    expect(soundscapeFrame(state, riverPoint).water).toBeUndefined();
+    reveal(shore);
+    expect(soundscapeFrame(state, shore).water).toMatchObject({ kind: 'shore', level: 1 });
+    reveal(riverPoint);
+    expect(soundscapeFrame(state, riverPoint).water).toMatchObject({ kind: 'river', level: 1 });
+  });
+
   it('keeps empty, distant, unfinished and extinguished hearths silent', () => {
     const state = scene();
     expect(soundscapeFrame(state).fire).toBe(0);

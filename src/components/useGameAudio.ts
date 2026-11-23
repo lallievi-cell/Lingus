@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { GameAudioEvents, GameAudioSynth } from '../audio/gameAudio';
 import type { GameState } from '../game/types';
 import { getCalendar } from '../game/calendar';
 import type { AudioLevels } from '../audio/audioPreferences';
-import { GameWorldAudioEvents, soundscapeFrame, type AudioListener } from '../audio/worldAudio';
+import {
+  GameWorldAudioEvents,
+  nearbyFire,
+  soundscapeFrame,
+  type AudioListener,
+} from '../audio/worldAudio';
 
 type AudioOptions = {
   ambience?: boolean;
   sessionKey?: string | number;
   levels?: AudioLevels;
   listener?: AudioListener;
+  listenerRef?: RefObject<AudioListener | null>;
 };
 
 export function useGameAudio(state: GameState, enabled: boolean, options: AudioOptions = {}) {
@@ -19,15 +25,32 @@ export function useGameAudio(state: GameState, enabled: boolean, options: AudioO
   const worldEvents = useRef(new GameWorldAudioEvents());
   const currentEnabled = useRef(enabled);
   currentEnabled.current = enabled;
-  const latest = useRef({ state, session: options.sessionKey, levels: options.levels });
-  latest.current = { state, session: options.sessionKey, levels: options.levels };
+  const latest = useRef({ state, ...options });
+  latest.current = { state, ...options };
   const instance = useCallback(() => (synth.current ??= new GameAudioSynth()), []);
+  const refreshAtmosphere = useCallback(() => {
+    const { state, ambience, listener, listenerRef } = latest.current;
+    const audio = synth.current;
+    if (
+      !currentEnabled.current ||
+      document.visibilityState === 'hidden' ||
+      !state.started ||
+      state.paused ||
+      state.gameOver ||
+      ambience === false ||
+      !audio?.canPlayAtmosphere()
+    )
+      return;
+    const frame = soundscapeFrame(state, listenerRef?.current ?? listener);
+    audio.playSoundscape(frame);
+    audio.playMusic(frame);
+  }, []);
   const unlockFromGesture = useCallback(() => {
     const audio = instance();
     if (latest.current.levels) audio.setLevels(latest.current.levels);
     audio.setAudible(currentEnabled.current, document.visibilityState !== 'hidden');
-    return audio.unlockFromGesture();
-  }, [instance]);
+    return audio.unlockFromGesture(refreshAtmosphere);
+  }, [instance, refreshAtmosphere]);
 
   // A replaced/imported game cannot inherit the last scene's still-ringing voices.
   // Clear them before scheduling the new scene's ambience.
@@ -39,8 +62,8 @@ export function useGameAudio(state: GameState, enabled: boolean, options: AudioO
     const onVisibility = () => {
       const next = document.visibilityState !== 'hidden';
       // Rebase at both edges, even if React batches a quick hide/show pair.
-      events.current.observe(latest.current.state, false, latest.current.session);
-      worldEvents.current.observe(latest.current.state, false, latest.current.session);
+      events.current.observe(latest.current.state, false, latest.current.sessionKey);
+      worldEvents.current.observe(latest.current.state, false, latest.current.sessionKey);
       if (!next) synth.current?.setAudible(currentEnabled.current, false);
       setVisible(next);
     };
@@ -52,10 +75,7 @@ export function useGameAudio(state: GameState, enabled: boolean, options: AudioO
         document.visibilityState !== 'hidden' &&
         latest.current.state.started
       ) {
-        const audio = instance();
-        if (latest.current.levels) audio.setLevels(latest.current.levels);
-        audio.setAudible(true, true);
-        audio.unlockFromGesture();
+        unlockFromGesture();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -68,18 +88,19 @@ export function useGameAudio(state: GameState, enabled: boolean, options: AudioO
       synth.current?.dispose();
       synth.current = null;
     };
-  }, [instance]);
+  }, [unlockFromGesture]);
 
   useEffect(() => {
     const audible = enabled && visible && state.started;
     if (options.levels) synth.current?.setLevels(options.levels);
     synth.current?.setAudible(audible, visible);
-    const cues = events.current.observe(state, audible, options.sessionKey);
+    const effects = audible && options.levels?.master !== 0 && options.levels?.effects !== 0;
+    const cues = events.current.observe(state, effects, options.sessionKey);
     const world = worldEvents.current.observe(
       state,
-      audible && !state.paused && options.ambience !== false,
+      effects && !state.paused && !state.gameOver && options.ambience !== false,
       options.sessionKey,
-      options.listener,
+      options.listenerRef?.current ?? options.listener,
     );
     for (const cue of cues) synth.current?.playCue(cue);
     if (!cues.some((cue) => cue === 'loss' || cue === 'disaster'))
@@ -91,45 +112,57 @@ export function useGameAudio(state: GameState, enabled: boolean, options: AudioO
     options.sessionKey,
     options.levels,
     options.listener,
+    options.listenerRef,
     options.ambience,
   ]);
 
-  const night = getCalendar(state).isNight;
-  const frame = soundscapeFrame(state, options.listener);
+  const active =
+    enabled &&
+    visible &&
+    state.started &&
+    !state.paused &&
+    !state.gameOver &&
+    options.ambience !== false &&
+    options.levels?.master !== 0 &&
+    (options.levels?.ambience !== 0 || options.levels?.music !== 0);
   useEffect(() => {
-    if (
-      !enabled ||
-      !visible ||
-      !state.started ||
-      state.paused ||
-      state.gameOver ||
-      options.ambience === false
-    )
-      return;
-    synth.current?.playSoundscape(frame);
-    synth.current?.playMusic(frame);
-    const interval = window.setInterval(() => {
-      synth.current?.playSoundscape(frame);
-      synth.current?.playMusic(frame);
-    }, 4600);
+    if (!active) return;
+    // Geometry is sampled only when the synth has space for a new texture.
+    const interval = window.setInterval(refreshAtmosphere, 800);
     return () => {
       window.clearInterval(interval);
-      synth.current?.silence();
+      synth.current?.stopAtmosphere();
     };
+  }, [active, refreshAtmosphere, options.sessionKey]);
+
+  const scenePaused =
+    !state.started || state.paused || state.gameOver || options.ambience === false;
+  useEffect(() => {
+    if (scenePaused) synth.current?.stopScene();
+  }, [scenePaused]);
+
+  const calendar = active ? getCalendar(state) : undefined;
+  const hasFire =
+    active && nearbyFire(state, options.listenerRef?.current ?? options.listener).fire > 0.03;
+  useEffect(() => {
+    if (!active) return;
+    synth.current?.stopAtmosphere();
+    refreshAtmosphere();
   }, [
-    enabled,
-    visible,
-    state.started,
-    state.paused,
-    state.gameOver,
-    options.ambience,
+    active,
+    refreshAtmosphere,
     options.sessionKey,
     options.levels,
-    night,
-    frame.season,
-    frame.weather,
-    frame.fire,
-    frame.tense,
+    options.listener?.x,
+    options.listener?.y,
+    state.home.x,
+    state.home.y,
+    calendar?.isNight,
+    calendar?.season,
+    state.disasters.storm,
+    state.disasters.blizzard,
+    state.disasters.drought,
+    hasFire,
   ]);
 
   return { unlockFromGesture };

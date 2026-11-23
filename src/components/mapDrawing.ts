@@ -1,6 +1,7 @@
-import type { GameState, Resource, WorldTarget } from '../game/types';
+import type { BuildingKind, GameState, Resource, WorldTarget } from '../game/types';
 import { hasBuilding, isPlayerBuilding } from '../game/runtime';
 import { FIRE_HEAT } from '../game/thermal';
+import { CORE_DEFAULTS } from '../game/simulation';
 import { getCalendar } from '../game/calendar';
 import { getWorldSize, getWorldSectorCount, isWorldPointRevealed } from '../game/worldDimensions';
 import {
@@ -15,7 +16,7 @@ import { visibleUnitEquipment, type VisibleUnitEquipment } from '../game/unitEqu
 import { getGroundPiles, groundPileFor, resourceKnown, type GroundPile } from './mapResourceLayout';
 import { createPainterlyTerrain, type TerrainImage } from './mapTerrainArt';
 import { drawPainterlyNature } from './mapNatureArt';
-import { drawPainterlyBuilding } from './mapBuildingArt';
+import { drawConstructionSite, drawPainterlyBuilding } from './mapBuildingArt';
 import { drawPainterlyBody } from './mapPeopleArt';
 import { getUnitAnimation, type UnitAnimationPose } from './unitAnimation';
 import { createMapMotionSession, observeUnitMotion, type MapMotionSession } from './mapMotion';
@@ -44,8 +45,20 @@ import { planCityLabels } from './mapCityLabels';
 import { drawFisheryMarker, drawFishSprite } from './mapCoastArt';
 import { drawBoat, drawHarbor, unitIsSeatedAboard } from './mapMaritimeArt';
 import { drawObservedVoyage } from './mapVoyageArt';
+import {
+  drawOrderFeedback,
+  ORDER_FEEDBACK_DURATION,
+  type MapOrderFeedback,
+} from './mapOrderFeedback';
 
 const fallbackMotionSession = createMapMotionSession();
+const paintedConstructionKinds = new Set<BuildingKind>([
+  'hut',
+  'house',
+  'depot',
+  'foundry',
+  'workshop',
+]);
 
 export const visibleBorderRadius = (state: GameState) => (hasBuilding(state, 'palace') ? 100 : 35);
 
@@ -1298,11 +1311,7 @@ export function drawWorld(
   groupAnchor?: WorldTarget | null,
   isGroupActive = false,
   ping?: { x: number; y: number; time: number } | null,
-  orderFeedback?: {
-    from: { x: number; y: number }[];
-    to: { x: number; y: number };
-    time: number;
-  } | null,
+  orderFeedback?: MapOrderFeedback | null,
   viewport?: { minX: number; minY: number; maxX: number; maxY: number },
   motionSession: MapMotionSession = fallbackMotionSession,
   atmosphereOptions?: AtmosphereOptions,
@@ -1498,23 +1507,24 @@ export function drawWorld(
     ctx.restore();
   }
 
-  // Linee di esecuzione dell'ordine verso il bersaglio (Action Beams)
-  if (orderFeedback && time - orderFeedback.time >= 0 && time - orderFeedback.time <= 1.2) {
+  if (orderFeedback && time - orderFeedback.time < ORDER_FEEDBACK_DURATION) {
     const elapsed = time - orderFeedback.time;
-    const alpha = (1 - elapsed / 1.2) * 0.75;
-    const targetP = worldPoint(orderFeedback.to.x, orderFeedback.to.y);
-    ctx.save();
-    ctx.strokeStyle = `rgba(224, 180, 80, ${alpha})`;
-    ctx.lineWidth = 1.2;
-    ctx.setLineDash([4, 4]);
-    for (const source of orderFeedback.from) {
-      const srcP = worldPoint(source.x, source.y);
-      ctx.beginPath();
-      ctx.moveTo(srcP.x, srcP.y);
-      ctx.lineTo(targetP.x, targetP.y);
-      ctx.stroke();
-    }
-    ctx.restore();
+    const shown = (point: { x: number; y: number }) =>
+      inView(point) && isVisibleAt(state, point.x, point.y);
+    const workers = orderFeedback.unitIds.flatMap((id) => {
+      const person = renderUnits.get(id);
+      return person && person.hp > 0 && shown(person) && !unitIsSeatedAboard(state, person)
+        ? [worldPoint(person.x, person.y)]
+        : [];
+    });
+    drawOrderFeedback(
+      ctx,
+      workers,
+      orderFeedback.destinations.filter(shown).map((point) => worldPoint(point.x, point.y)),
+      elapsed,
+      (atmosphereOptions?.pixelRatio ?? 1) / lineScale,
+      atmosphereOptions?.reducedMotion,
+    );
   }
   const liveTarget = (target: WorldTarget) =>
     target.type === 'unit'
@@ -1636,6 +1646,42 @@ export function drawWorld(
       y: stock.y,
       draw: () => sprite(stock, () => drawCampStock(ctx, stock)),
     });
+  }
+  if (!state.urbanized) {
+    let sites:
+      | Map<string, { x: number; y: number; kind: BuildingKind; progress: number }>
+      | undefined;
+    for (const unit of state.units) {
+      const kind = unit.buildingKind;
+      if (
+        unit.hp <= 0 ||
+        unit.action !== 'building' ||
+        unit.progress <= 0 ||
+        !kind ||
+        !paintedConstructionKinds.has(kind) ||
+        unit.tx === undefined ||
+        unit.ty === undefined ||
+        !isVisibleAt(state, unit.x, unit.y)
+      )
+        continue;
+      const site = { x: unit.tx, y: unit.ty, kind, progress: unit.progress };
+      if (!inView(site) || !isVisibleAt(state, site.x, site.y)) continue;
+      const key = `${site.x}:${site.y}`;
+      sites ??= new Map();
+      const existing = sites.get(key);
+      if (!existing || existing.progress < site.progress) sites.set(key, site);
+    }
+    for (const site of sites?.values() ?? []) {
+      objects.push({
+        y: site.y - 0.1,
+        draw: () =>
+          sprite(site, () => {
+            const point = worldPoint(site.x, site.y);
+            ctx.translate(point.x, point.y);
+            drawConstructionSite(ctx, site.kind, site.progress / CORE_DEFAULTS.constructionSeconds);
+          }),
+      });
+    }
   }
   for (const b of state.buildings.filter(
     (b) =>

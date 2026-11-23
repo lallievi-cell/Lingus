@@ -1,39 +1,89 @@
 import { getCalendar } from '../game/calendar';
-import type { GameState, Unit } from '../game/types';
+import { terrainBiomeAt } from '../game/biomes';
+import { coastEdges, createCoastGeometry, isSeaPoint } from '../game/coastGeometry';
+import { createRiverArtGeometry } from '../game/riverGeometry';
+import type { EntityKind, GameState, Sector, Unit } from '../game/types';
+import { isWorldPointRevealed } from '../game/worldDimensions';
 
-export type WorldAudioKind = 'wood' | 'stone' | 'meal' | 'delivery' | 'step' | 'animal';
-export type WorldAudioCue = { kind: WorldAudioKind; volume: number };
+export type WorldAudioKind = 'wood' | 'stone' | 'fishing' | 'meal' | 'delivery' | 'step' | 'animal';
+export type WorldAudioCue = { kind: WorldAudioKind; volume: number; pan?: number };
 export type AudioListener = { x: number; y: number; radius?: number };
+type Point = Pick<AudioListener, 'x' | 'y'>;
+type WaterSound = { kind: 'river' | 'shore'; level: number; pan: number };
 export type SoundscapeFrame = {
   night: boolean;
   season: number;
   weather: 'clear' | 'storm' | 'blizzard' | 'drought';
   fire: number;
+  firePan?: number;
+  terrain?: Sector['biome'];
+  water?: WaterSound;
   tense: boolean;
 };
 
-const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
-  Math.hypot(a.x - b.x, a.y - b.y);
-const revealed = (state: GameState, point: { x: number; y: number }) =>
-  state.tier >= 4 ||
-  state.sectors.some(
-    (sector) =>
-      sector.explored &&
-      sector.x === Math.min(4, Math.floor(point.x / 100)) &&
-      sector.y === Math.min(4, Math.floor(point.y / 100)),
-  );
-const listenerAt = (state: GameState, listener?: AudioListener) => listener ?? state.home;
-const heard = (state: GameState, point: { x: number; y: number }, listener?: AudioListener) => {
-  if (!revealed(state, point)) return 0;
-  const radius =
-    listener?.radius && Number.isFinite(listener.radius) && listener.radius > 0
-      ? listener.radius
-      : 60;
-  return Math.max(0, 1 - distance(point, listenerAt(state, listener)) / radius);
-};
+const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
+const revealed = (state: GameState, point: Point) => isWorldPointRevealed(state, point.x, point.y);
+const panFrom = (point: Point, anchor: Point, radius: number) =>
+  Math.max(-0.8, Math.min(0.8, (2 * (point.x - anchor.x)) / radius));
+const hearingRadius = (listener: AudioListener) =>
+  listener.radius && Number.isFinite(listener.radius) && listener.radius > 0 ? listener.radius : 60;
 
-/** Derived ambience follows real heat sources and the simulation calendar. */
-export function soundscapeFrame(state: GameState, listener?: AudioListener): SoundscapeFrame {
+function heard(state: GameState, point: Point, anchor: Point, radius: number) {
+  const level = 1 - distance(point, anchor) / radius;
+  return level > 0 && revealed(state, point) ? level : 0;
+}
+
+function closestPoint(a: Point, b: Point, anchor: Point): Point {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length
+    ? Math.max(0, Math.min(1, ((anchor.x - a.x) * dx + (anchor.y - a.y) * dy) / length))
+    : 0;
+  return { x: a.x + dx * t, y: a.y + dy * t };
+}
+
+function nearestWater(state: GameState, anchor: Point): WaterSound | undefined {
+  let water: WaterSound | undefined;
+  const coast = createCoastGeometry(state);
+  const sample = (point: Point, kind: WaterSound['kind'], radius: number) => {
+    const level = heard(state, point, anchor, radius);
+    if (level <= Math.max(0.03, water?.level ?? 0)) return;
+    if (kind === 'river' && coast && isSeaPoint(state, point)) return;
+    water = { kind, level, pan: panFrom(point, anchor, radius) };
+  };
+  if (coast) {
+    for (const edge of coastEdges(coast)) sample(closestPoint(edge.a, edge.b, anchor), 'shore', 80);
+  }
+  const river = createRiverArtGeometry(state);
+  for (let i = 1; i < river.points.length; i++)
+    sample(closestPoint(river.points[i - 1], river.points[i], anchor), 'river', 48);
+  return water;
+}
+
+export function nearbyFire(state: GameState, listener: Point = state.home) {
+  let level = 0;
+  let balance = 0;
+  for (const building of state.buildings) {
+    if (
+      building.kind !== 'campfire' ||
+      !building.active ||
+      building.hp <= 0 ||
+      building.completed === false
+    )
+      continue;
+    const volume = heard(state, building, listener, 30);
+    level += volume;
+    balance += volume * panFrom(building, listener, 30);
+  }
+  return { fire: Math.min(1, level), firePan: level ? balance / level : 0 };
+}
+
+/** Ambience uses the same shore, river and fog geometry as the map. */
+export function soundscapeFrame(
+  state: GameState,
+  listener: AudioListener = state.home,
+): SoundscapeFrame {
   const calendar = getCalendar(state);
   return {
     night: calendar.isNight,
@@ -45,52 +95,47 @@ export function soundscapeFrame(state: GameState, listener?: AudioListener): Sou
         : state.disasters.drought
           ? 'drought'
           : 'clear',
-    fire: Math.min(
-      1,
-      state.buildings
-        .filter(
-          (building) =>
-            building.kind === 'campfire' &&
-            building.hp > 0 &&
-            building.active &&
-            building.completed !== false,
-        )
-        .reduce(
-          (sum, building) =>
-            sum + heard(state, building, { ...listenerAt(state, listener), radius: 30 }),
-          0,
-        ),
-    ),
+    ...nearbyFire(state, listener),
+    terrain: revealed(state, listener) ? terrainBiomeAt(state, listener) : undefined,
+    water: nearestWater(state, listener),
     tense: state.units.some(
       (unit) =>
         unit.hp > 0 &&
         (!unit.factionId || unit.factionId === 'player') &&
-        heard(state, unit, listener) > 0.3 &&
-        (unit.hp <= 30 || unit.hunger >= 95 || unit.temp <= 20),
+        (unit.hp <= 30 || unit.hunger >= 95 || unit.temp <= 20) &&
+        heard(state, unit, listener, hearingRadius(listener)) > 0.3,
     ),
   };
 }
 
-type ActorSample = Pick<Unit, 'x' | 'y' | 'hp'> & {
-  markers: Record<string, number>;
-  targetKind?: string;
+type ActorSample = Point & {
+  markers: Unit['lastEventAt'];
+  targetKind?: EntityKind;
 };
 type Observation = {
   time: number;
   session: string | number;
-  audible: boolean;
   units: Map<string, ActorSample>;
-  animals: Map<string, { x: number; y: number; hp: number }>;
+  animals: Map<string, Point & { hp: number }>;
 };
 const intervals: Record<WorldAudioKind, number> = {
   wood: 0.4,
   stone: 0.4,
+  fishing: 0.7,
   delivery: 0.8,
   meal: 2,
   step: 1.1,
   animal: 5,
 };
-const priorities: WorldAudioKind[] = ['delivery', 'stone', 'wood', 'meal', 'animal', 'step'];
+const priorities: WorldAudioKind[] = [
+  'delivery',
+  'stone',
+  'wood',
+  'fishing',
+  'meal',
+  'animal',
+  'step',
+];
 
 /** Actual completed work and observed movement, never an invented per-unit timer. */
 export class GameWorldAudioEvents {
@@ -101,47 +146,52 @@ export class GameWorldAudioEvents {
     state: GameState,
     audible: boolean,
     session: string | number = 0,
-    listener?: AudioListener,
+    listener: AudioListener = state.home,
   ): WorldAudioCue[] {
-    const targetKinds = new Map(state.entities.map((entity) => [entity.id, entity.kind]));
+    if (!audible || !state.started || state.paused) {
+      this.previous = undefined;
+      this.playedAt.clear();
+      return [];
+    }
+    const radius = hearingRadius(listener);
+    const units = state.units.filter(
+      (unit) => unit.hp > 0 && heard(state, unit, listener, radius) > 0.05,
+    );
+    const targets = new Set(units.map((unit) => unit.targetId));
+    const targetKinds = new Map<string, EntityKind>();
     const current: Observation = {
       time: state.time,
       session,
-      audible,
-      units: new Map(
-        state.units
-          .filter((unit) => unit.hp > 0)
-          .map((unit) => [
-            unit.id,
-            {
-              x: unit.x,
-              y: unit.y,
-              hp: unit.hp,
-              targetKind: unit.targetId ? targetKinds.get(unit.targetId) : undefined,
-              markers: Object.fromEntries(
-                Object.entries(unit.lastEventAt ?? {}).filter(
-                  ([key]) => key === 'DELIVERY' || key === 'MEAL' || key.startsWith('WORK:'),
-                ),
-              ),
-            },
-          ]),
-      ),
-      animals: new Map(
-        state.entities
-          .filter(
-            (entity) => ['deer', 'wolf', 'alpha', 'mammoth'].includes(entity.kind) && entity.hp > 0,
-          )
-          .map((entity) => [entity.id, { x: entity.x, y: entity.y, hp: entity.hp }]),
-      ),
+      units: new Map(),
+      animals: new Map(),
     };
+    for (const entity of state.entities) {
+      if (targets.has(entity.id)) targetKinds.set(entity.id, entity.kind);
+      if (
+        (entity.kind === 'deer' ||
+          entity.kind === 'wolf' ||
+          entity.kind === 'alpha' ||
+          entity.kind === 'mammoth') &&
+        entity.hp > 0 &&
+        heard(state, entity, listener, radius) > 0.05
+      )
+        current.animals.set(entity.id, { x: entity.x, y: entity.y, hp: entity.hp });
+    }
+    for (const unit of units)
+      current.units.set(unit.id, {
+        x: unit.x,
+        y: unit.y,
+        targetKind: unit.targetId ? targetKinds.get(unit.targetId) : undefined,
+        markers: Object.fromEntries(
+          Object.entries(unit.lastEventAt ?? {}).filter(
+            ([key]) => key === 'DELIVERY' || key === 'MEAL' || key.startsWith('WORK:'),
+          ),
+        ),
+      });
     const previous = this.previous;
     this.previous = current;
     if (
       !previous ||
-      !audible ||
-      !previous.audible ||
-      !state.started ||
-      state.paused ||
       session !== previous.session ||
       state.time < previous.time ||
       state.time - previous.time > 8
@@ -149,11 +199,12 @@ export class GameWorldAudioEvents {
       this.playedAt.clear();
       return [];
     }
-    const pending = new Map<WorldAudioKind, number>();
-    const add = (kind: WorldAudioKind, volume: number) => {
-      if (volume > 0.05) pending.set(kind, Math.max(pending.get(kind) ?? 0, volume));
+    const pending = new Map<WorldAudioKind, WorldAudioCue>();
+    const add = (kind: WorldAudioKind, volume: number, point: Point) => {
+      if (volume > Math.max(0.05, pending.get(kind)?.volume ?? 0))
+        pending.set(kind, { kind, volume, pan: panFrom(point, listener, radius) });
     };
-    for (const unit of state.units) {
+    for (const unit of units) {
       const before = previous.units.get(unit.id),
         after = current.units.get(unit.id);
       if (!before || !after) continue;
@@ -164,27 +215,29 @@ export class GameWorldAudioEvents {
         !['delegating', 'frontline', 'frontline-returning'].includes(unit.action)
       )
         continue;
-      const volume = heard(state, unit, listener);
-      if (volume <= 0.05) continue;
-      for (const [key, at] of Object.entries(after.markers)) {
+      const volume = 1 - distance(unit, listener) / radius;
+      for (const [key, at] of Object.entries(after.markers ?? {})) {
         if (
-          before.markers[key] === at ||
+          before.markers?.[key] === at ||
           at < previous.time ||
           at > state.time ||
           state.time - at > 1.25
         )
           continue;
-        if (key === 'DELIVERY') add('delivery', volume);
-        else if (key === 'MEAL') add('meal', volume * 0.65);
-        else if (key === 'WORK:V_06') add('stone', volume);
-        else if (key === 'WORK:V_08') add('wood', volume * 0.75);
+        if (key === 'DELIVERY') add('delivery', volume, unit);
+        else if (key === 'MEAL') add('meal', volume * 0.65, unit);
+        else if (key === 'WORK:V_06') add('stone', volume, unit);
+        else if (key === 'WORK:V_08') add('wood', volume * 0.75, unit);
         else if (key === 'WORK:V_03' || key === 'WORK:V_04') {
           const targetKind = after.targetKind ?? before.targetKind;
-          if (targetKind === 'tree') add('wood', volume);
-          else if (targetKind === 'stone' || targetKind === 'ore') add('stone', volume);
+          if (targetKind === 'tree') add('wood', volume, unit);
+          else if (targetKind === 'stone' || targetKind === 'ore') add('stone', volume, unit);
+          else if (targetKind === 'fishery' && unit.carry?.resource === 'fish')
+            add('fishing', volume, unit);
         }
       }
-      if (unit.age >= 1 && distance(before, after) >= 0.12) add('step', volume * 0.4);
+      if (!unit.boatId && unit.age >= 1 && distance(before, after) >= 0.12)
+        add('step', volume * 0.4, unit);
     }
     for (const animal of state.entities) {
       const before = previous.animals.get(animal.id);
@@ -194,9 +247,9 @@ export class GameWorldAudioEvents {
         animal.hp < before.hp ||
         (['wolf', 'alpha'].includes(animal.kind) &&
           moved > 0.3 &&
-          state.units.some((unit) => unit.hp > 0 && distance(unit, animal) < 12))
+          units.some((unit) => distance(unit, animal) < 12))
       )
-        add('animal', heard(state, animal, listener) * 0.65);
+        add('animal', heard(state, animal, listener, radius) * 0.65, animal);
     }
     return priorities
       .filter(
@@ -207,7 +260,7 @@ export class GameWorldAudioEvents {
       .slice(0, 2)
       .map((kind) => {
         this.playedAt.set(kind, state.time);
-        return { kind, volume: pending.get(kind)! };
+        return pending.get(kind)!;
       });
   }
 }

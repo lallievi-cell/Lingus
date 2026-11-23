@@ -15,7 +15,6 @@ import {
   History,
   Hammer,
   Home,
-  Info,
   Leaf,
   MapPin,
   MessageCircle,
@@ -40,6 +39,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { WorldMap } from './components/WorldMap';
+import { MapTargetEmblem } from './components/MapTargetEmblem';
+import { mapOrderFeedback, type MapOrderFeedback } from './components/mapOrderFeedback';
 import { WorldAtlas, worldRegionLabel } from './components/WorldAtlas';
 import { SaveRecoveryPanel } from './components/SaveRecoveryPanel';
 import { SessionStatus } from './components/SessionStatus';
@@ -106,7 +107,7 @@ import {
   selectableTribeAdults,
   tribeRecallDestination,
 } from './game/tribeControl';
-import { customGroupMembers, isCustomGroupAnchor } from './game/tribeSelection';
+import { isCustomGroupAnchor } from './game/tribeSelection';
 import { canRecallSpark } from './game/knowledgeRecovery';
 import { canPrepareBriefLesson } from './game/teaching';
 import { ForeignPressure } from './components/ForeignPressure';
@@ -162,6 +163,7 @@ import {
 import type { GameState, Spark, Target, WordKind } from './game/types';
 import { getSyntaxSuggestions, phraseRecallIssue, STARTER_PHRASES } from './game/syntaxAssistant';
 import { useGameAudio } from './components/useGameAudio';
+import type { AudioListener } from './audio/worldAudio';
 import { Phrasebook } from './components/Phrasebook';
 import { rememberPhrase, phraseKey } from './game/phrasebook';
 import './components/PhrasebookAccess.css';
@@ -236,6 +238,7 @@ function App() {
   const [selectingGroup, setSelectingGroup] = useState(false);
   const [target, setTarget] = useState<Target | null>(null);
   const [mobileTargetDetailsOpen, setMobileTargetDetailsOpen] = useState(false);
+  const mapTargetToggleRef = useRef<HTMLButtonElement>(null);
   const [tab, setTab] = useState<'tribe' | 'chronicle'>('tribe');
   const [tribeFilter, setTribeFilter] = useState<TribeFilter>('all');
   const [tribeSort, setTribeSort] = useState<'original' | 'urgent'>('original');
@@ -288,11 +291,7 @@ function App() {
   const phrasebookTrigger = useRef<HTMLElement | null>(null);
   const [taskOutcomes, setTaskOutcomes] = useState<TaskOutcome[]>([]);
   const outcomeSnapshot = useRef(game);
-  const [orderFeedback, setOrderFeedback] = useState<{
-    from: { x: number; y: number }[];
-    to: { x: number; y: number };
-    time: number;
-  } | null>(null);
+  const [orderFeedback, setOrderFeedback] = useState<MapOrderFeedback | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const sentenceSlotsRef = useRef<HTMLDivElement>(null);
   const previousSentenceLength = useRef(0);
@@ -300,10 +299,13 @@ function App() {
   // Reading replaces the map only on phones. Suspend the timer without changing
   // the player's pause choice, including pauses raised by session safety.
   const simulationSuspended = !!panel || (mobile && mobileSection !== 'map');
+  const mapRegionKey = `${mapSession}:${game.world?.activeRegionId ?? 'local'}`;
+  const audioListener = useRef<AudioListener | null>(null);
   const { unlockFromGesture } = useGameAudio(game, sound, {
     ambience: !simulationSuspended,
-    sessionKey: mapSession,
+    sessionKey: mapRegionKey,
     levels: audioPreferences,
+    listenerRef: audioListener,
   });
   const { saveStatus, saveNow, recordSaveResult, backgroundPause, dismissBackgroundPause } =
     useSessionSafety(game, setGame, initialSave, simulationSuspended);
@@ -832,11 +834,14 @@ function App() {
   }
 
   function gatherAtCamp() {
+    setOrderFeedback(null);
     const destination = tribeRecallDestination(game);
-    const next = recallTribe(game);
+    const trace = { assignedUnitIds: [] as string[] };
+    const next = recallTribe(game, trace);
     const success = orderAcknowledged(game, next);
     setGame(success ? rememberPhrase(next, ['S_01', 'V_01']) : next);
     if (success) {
+      setOrderFeedback(mapOrderFeedback(game, next, trace));
       setGroupAnchor(allAdultsAnchor(game));
       setFocusRequest({ ...destination, nonce: Date.now() });
       setMobileSection('map');
@@ -1017,6 +1022,7 @@ function App() {
   }
 
   function pronounce() {
+    setOrderFeedback(null);
     playtest.recordAction('command-attempt');
     if (game.campfirePending) {
       notify('Concludi il consiglio al falò prima di inviare un nuovo ordine.');
@@ -1051,33 +1057,7 @@ function App() {
     if (success) {
       playtest.recordAction('command-accepted');
       closeWordBank();
-      if (target) {
-        const liveTarget =
-          target.type === 'entity'
-            ? (game.entities.find((e) => e.id === target.id) ?? target)
-            : target;
-        let sources: { x: number; y: number }[] = [];
-        if (sentence.includes('S_01')) {
-          sources = game.units
-            .filter(
-              (u) =>
-                u.hp > 0 &&
-                (isCustomGroupAnchor(groupAnchor)
-                  ? customGroupMembers(game, groupAnchor).some((person) => person.id === u.id)
-                  : isAllAdultsAnchor(groupAnchor)
-                    ? selectableTribeAdults(game).some((person) => person.id === u.id)
-                    : Math.hypot(u.x - groupAnchor.x, u.y - groupAnchor.y) <= 15),
-            )
-            .map((u) => ({ x: u.x, y: u.y }));
-        } else if (executorId) {
-          const u = game.units.find((unit) => unit.id === executorId);
-          if (u) sources = [{ x: u.x, y: u.y }];
-        }
-        if (sources.length > 0) {
-          const now = game.paused ? game.time : performance.now() / 1000;
-          setOrderFeedback({ from: sources, to: { x: liveTarget.x, y: liveTarget.y }, time: now });
-        }
-      }
+      setOrderFeedback(mapOrderFeedback(game, next, trace));
     }
     notify(
       success
@@ -2078,8 +2058,9 @@ function App() {
           </div>
           <div className="map-frame">
             <WorldMap
-              key={`${mapSession}:${game.world?.activeRegionId ?? 'local'}`}
+              key={mapRegionKey}
               state={game}
+              audioListener={audioListener}
               onInspectStocks={() => setPanel('stocks')}
               onOpenAtlas={game.world ? () => setPanel('world-atlas') : undefined}
               focusRequest={focusRequest}
@@ -2088,10 +2069,19 @@ function App() {
               isGroupActive={sentence.includes('S_01')}
               orderFeedback={orderFeedback}
               onSelectGroupAnchor={handleSetGroupAnchor}
-              onPrepareMaritime={preparePhrase}
+              onPreparePhrase={preparePhrase}
+              onFocusTarget={focusTarget}
               mobileDetailsOpen={mobile ? mobileTargetDetailsOpen : undefined}
-              onMobileDetailsOpenChange={mobile ? setMobileTargetDetailsOpen : undefined}
+              onMobileDetailsOpenChange={
+                mobile
+                  ? (open, restoreFocus) => {
+                      setMobileTargetDetailsOpen(open);
+                      if (restoreFocus) mapTargetToggleRef.current?.focus({ preventScroll: true });
+                    }
+                  : undefined
+              }
               onSelect={(picked) => {
+                setOrderFeedback(null);
                 setPhrasebookTab(null);
                 setMobileTargetDetailsOpen(false);
                 if (wordBankMode === 'catalog') closeWordBank();
@@ -2121,46 +2111,58 @@ function App() {
                 if (spark) openSpark(spark);
               }}
             />
-            {hasWord(game, 'C_01') && (
-              <div className="day-cycle">
-                <div className="cycle-track">
-                  <span style={{ left: `${season.progress * 100}%` }}>
-                    {season.isNight ? <Glyph id="C_01" size={13} /> : <Sun size={13} />}
+            {hasWord(game, 'C_01') && !(mobile && mobileTargetDetailsOpen) && (
+              <div className="day-cycle" data-night={season.isNight || undefined}>
+                <span className="cycle-emblem" aria-hidden="true">
+                  {season.isNight ? <Glyph id="C_01" size={17} /> : <Sun size={17} />}
+                </span>
+                <div className="cycle-readout">
+                  <span className="cycle-track" aria-hidden="true">
+                    <span style={{ left: `${season.progress * 100}%` }} />
+                  </span>
+                  <span className="cycle-countdown">
+                    {numbered
+                      ? `${Math.ceil(season.remaining)} s ${season.isNight ? 'all’alba' : 'alla notte'}`
+                      : season.isNight
+                        ? 'L’alba si avvicina'
+                        : 'La luce scorre'}
                   </span>
                 </div>
-                <span>
-                  {numbered
-                    ? `${Math.ceil(season.remaining)}s ${season.isNight ? 'all’alba' : 'alla notte'}`
-                    : season.isNight
-                      ? 'L’alba si avvicina'
-                      : 'La luce scorre'}
-                </span>
               </div>
             )}
           </div>
           <div className="map-toolbar">
-            <span>
-              <span className="status-dot" />
+            <span className="map-toolbar-selection">
               {targetName ? (
                 <>
                   {mobile && targetDetails ? (
                     <button
                       type="button"
+                      ref={mapTargetToggleRef}
                       className={`map-toolbar-target ${mobileTargetDetailsOpen ? 'active' : ''} ${targetHasMaritimeControls ? 'has-maritime' : ''}`}
                       onClick={() => setMobileTargetDetailsOpen((open) => !open)}
                       aria-expanded={mobileTargetDetailsOpen}
+                      aria-controls={mobileTargetDetailsOpen ? 'map-target-details' : undefined}
+                      title={targetName}
                       aria-label={
                         mobileTargetDetailsOpen
                           ? `Nascondi dettagli di ${targetName}`
                           : `Mostra dettagli di ${targetName}`
                       }
                     >
-                      <Info size={13} aria-hidden="true" />
-                      <strong>{targetName}</strong>
+                      <MapTargetEmblem target={target} kind={targetDetails.kind} />
+                      <strong>
+                        {selectedEntity
+                          ? targetName.replace(
+                              / · (?:[\d.,]+(?: disponibili| salute)?|abbondante|scarso|poco|un piccolo cumulo)$/,
+                              '',
+                            )
+                          : targetName}
+                      </strong>
                     </button>
                   ) : (
                     <>
-                      <MapPin size={13} />
+                      <MapTargetEmblem target={target} kind={targetDetails?.kind} />
                       <strong>{targetName}</strong>
                     </>
                   )}
@@ -2236,16 +2238,6 @@ function App() {
               </label>
             </div>
           </div>
-          {selectedBuilding && (
-            <div className="map-work-details">
-              <BuildingWorkStatus
-                state={game}
-                building={selectedBuilding}
-                onFocus={focusTarget}
-                onCompose={preparePhrase}
-              />
-            </div>
-          )}
         </section>
 
         <aside

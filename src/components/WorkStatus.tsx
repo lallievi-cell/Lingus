@@ -46,11 +46,13 @@ export function UnitWorkStatus({
 export function BuildingWorkStatus({
   state,
   building,
+  showName = true,
   onFocus,
   onCompose,
 }: {
   state: GameState;
   building: Building;
+  showName?: boolean;
   onFocus?: (target: Target) => void;
   onCompose?: (tokens: string[], target?: Target) => void;
 }) {
@@ -68,7 +70,7 @@ export function BuildingWorkStatus({
   const destination: Target = { type: 'building', id: building.id, x: building.x, y: building.y };
   return (
     <section className="work-status building-work-status" aria-label={`Attività: ${spec.label}`}>
-      <strong>{spec.label}</strong>
+      {showName && <strong>{spec.label}</strong>}
       {status.urban ? (
         <p>
           Il lavoro è affidato ai gruppi sociali della città.{' '}

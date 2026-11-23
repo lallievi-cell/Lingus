@@ -1,15 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Isolated hook fixtures, not a campaign; actual AudioNodes run in Chromium. */
-async function audioScene(page: Page) {
+async function audioScene(page: Page, ambience = false) {
   await page.goto('/');
-  await page.evaluate(async () => {
+  await page.evaluate(async (ambience) => {
     const { default: React } = await import('/node_modules/.vite/deps/react.js');
     const { default: ReactDOM } = await import('/node_modules/.vite/deps/react-dom_client.js');
     const { useGameAudio } = await import('/src/components/useGameAudio.ts');
     const { createGame, issueCommand } = await import('/src/game/engine.ts');
     const NativeContext = window.AudioContext;
-    const report = { contexts: 0, closes: 0, notes: 0, resumes: 0, active: 0, state: '' };
+    const report = {
+      contexts: 0,
+      closes: 0,
+      notes: 0,
+      resumes: 0,
+      active: 0,
+      textures: 0,
+      activeTextures: 0,
+      panners: 0,
+      state: '',
+    };
     class ObservedContext extends NativeContext {
       constructor() {
         super();
@@ -46,10 +56,38 @@ async function audioScene(page: Page) {
         };
         return node;
       }
+      override createBufferSource() {
+        const node = super.createBufferSource();
+        const start = node.start.bind(node),
+          disconnect = node.disconnect.bind(node);
+        let active = false;
+        node.start = (when?: number, offset?: number, duration?: number) => {
+          report.textures++;
+          report.activeTextures++;
+          active = true;
+          start(when, offset, duration);
+        };
+        node.disconnect = () => {
+          if (active) {
+            active = false;
+            report.activeTextures--;
+          }
+          disconnect();
+        };
+        return node;
+      }
+      override createStereoPanner() {
+        report.panners++;
+        return super.createStereoPanner();
+      }
     }
     window.AudioContext = ObservedContext;
     const initial = createGame(6842);
-    Object.assign(initial, { started: true, paused: true, time: 20 });
+    Object.assign(initial, { started: true, paused: !ambience, time: 20 });
+    if (ambience)
+      initial.buildings = [
+        { id: 'hearth', kind: 'campfire', x: 261, y: 250, active: true, hp: 100 },
+      ];
     initial.factions = [];
     initial.cities = [];
     initial.sparks = [];
@@ -65,7 +103,7 @@ async function audioScene(page: Page) {
       const [enabled, setEnabled] = React.useState(false);
       const [session, setSession] = React.useState(0);
       const { unlockFromGesture } = useGameAudio(state, enabled, {
-        ambience: false,
+        ambience,
         sessionKey: session,
       });
       api.change = (kind) => {
@@ -120,6 +158,11 @@ async function audioScene(page: Page) {
           'Ordine rifiutato',
         ),
         React.createElement('button', { onClick: () => api.change?.('spark') }, 'Nuova Scintilla'),
+        React.createElement(
+          'button',
+          { onClick: () => setState((previous) => ({ ...previous, paused: !previous.paused })) },
+          state.paused ? 'Riprendi' : 'Pausa',
+        ),
       );
     }
     document.body.innerHTML = '';
@@ -128,7 +171,7 @@ async function audioScene(page: Page) {
     const root = ReactDOM.createRoot(host);
     api.unmount = () => root.unmount();
     root.render(React.createElement(Fixture));
-  });
+  }, ambience);
   await expect(page.getByRole('button', { name: 'Attiva suoni', exact: true })).toBeVisible();
 }
 async function report(page: Page) {
@@ -142,6 +185,9 @@ async function report(page: Page) {
               closes: number;
               notes: number;
               active: number;
+              textures: number;
+              activeTextures: number;
+              panners: number;
               resumes: number;
               state: string;
             };
@@ -150,6 +196,30 @@ async function report(page: Page) {
       ).audioFixture.report,
   );
 }
+
+test('outdoor textures start with a trusted gesture and release spatial voices on pause and mute', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await audioScene(page, true);
+  expect((await report(page)).contexts).toBe(0);
+  await page.getByRole('button', { name: 'Attiva suoni', exact: true }).click();
+  await expect.poll(async () => (await report(page)).activeTextures).toBeGreaterThan(1);
+  expect((await report(page)).panners).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Pausa', exact: true }).click();
+  await expect.poll(async () => (await report(page)).activeTextures).toBe(0);
+  await expect.poll(async () => (await report(page)).active).toBe(0);
+  const paused = await report(page);
+  await frame(page);
+  expect((await report(page)).textures).toBe(paused.textures);
+  await page.getByRole('button', { name: 'Riprendi', exact: true }).click();
+  await expect.poll(async () => (await report(page)).textures).toBeGreaterThan(paused.textures);
+  expect((await report(page)).contexts).toBe(1);
+  await page.getByRole('button', { name: 'Disattiva suoni', exact: true }).click();
+  await expect.poll(async () => (await report(page)).activeTextures).toBe(0);
+  expect(errors).toEqual([]);
+});
 async function frame(page: Page) {
   await page.evaluate(
     () =>

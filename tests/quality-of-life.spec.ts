@@ -246,6 +246,37 @@ test('tribe filters reveal real needs and saved assignments while building short
   await expect(page.locator('.unit-list')).toContainText('Campo agricolo');
 });
 
+test('the phone map shows building work in the target details and restores the trigger on close', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await loadScene(page);
+  const before = await readSaved(page);
+  const map = page.getByRole('img', { name: /Mappa della valle/ });
+  const height = (await map.boundingBox())!.height;
+  await page.getByRole('button', { name: 'Elementi visibili', exact: true }).click();
+  const list = page.getByRole('region', { name: 'Elementi visibili sulla mappa' });
+  await list.getByRole('searchbox').fill('Campo agricolo');
+  await list.getByRole('button', { name: /^Campo agricolo/ }).click();
+  expect((await map.boundingBox())!.height).toBe(height);
+  const trigger = page.locator('.map-toolbar-target');
+  const daylight = page.locator('.day-cycle');
+  await expect(daylight).toBeVisible();
+  await trigger.click();
+  const card = page.getByRole('status', { name: 'Dettagli del bersaglio' });
+  await expect(daylight).toHaveCount(0);
+  await expect(page.locator('.season-chip')).toBeVisible();
+  await card.getByRole('button', { name: 'Chiudi dettagli del bersaglio' }).click();
+  await expect(trigger).toBeFocused();
+  await expect(daylight).toBeVisible();
+  await page.keyboard.press('Enter');
+  await card.getByText('Incarichi e manutenzione', { exact: true }).click();
+  await expect(card).toContainText('Nessun addetto assegnato.');
+  await card.getByRole('button', { name: 'Prepara incarico' }).click();
+  await expect(page.locator('.sentence-slot.filled')).toHaveCount(4);
+  expect(await readSaved(page)).toEqual(before);
+});
+
 test('season readiness warns about actual stone upkeep and raw meat, and safely prepares cooking', async ({
   page,
 }) => {

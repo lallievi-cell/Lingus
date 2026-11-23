@@ -208,6 +208,7 @@ class FakeNoiseContext extends FakeContext {
   buffersCreated = 0;
   sources: FakeBufferSource[] = [];
   filters: FakeFilter[] = [];
+  panners: Array<FakeGain & { pan: Parameter }> = [];
   createBuffer(_channels: number, length: number, _rate: number) {
     this.buffersCreated++;
     const samples = new Float32Array(length);
@@ -222,6 +223,11 @@ class FakeNoiseContext extends FakeContext {
     const filter = new FakeFilter();
     this.filters.push(filter);
     return filter;
+  }
+  createStereoPanner() {
+    const node = Object.assign(new FakeGain(), { pan: new Parameter() });
+    this.panners.push(node);
+    return node;
   }
 }
 function synth() {
@@ -313,6 +319,34 @@ describe('bounded procedural audio synthesis', () => {
     );
     for (const node of context.oscillators) node.onended?.();
     expect(context.oscillators.every((node) => node.disconnected === 1)).toBe(true);
+  });
+
+  it('spatializes work and shore textures and stops them on pause while preserving order feedback', () => {
+    const context = new FakeNoiseContext();
+    const audio = new GameAudioSynth(() => context as unknown as AudioContext);
+    audio.setAudible(true);
+    audio.unlockFromGesture();
+    expect(
+      audio.playSoundscape({
+        night: true,
+        season: 1,
+        weather: 'clear',
+        terrain: 'coast',
+        water: { kind: 'shore', level: 0.9, pan: -0.55 },
+        fire: 0.8,
+        firePan: 0.21,
+        tense: false,
+      }),
+    ).toBe(true);
+    expect(audio.playWorldCue({ kind: 'wood', volume: 0.75, pan: 0.68 })).toBe(true);
+    expect(audio.playCue('command')).toBe(true);
+    expect(context.panners.map((node) => node.pan.value)).toEqual([
+      0.08, -0.55, 0.21, 0.21, 0.21, 0.68, 0.68, 0.68,
+    ]);
+    audio.stopScene();
+    expect(context.panners.every((node) => node.disconnected === 1)).toBe(true);
+    expect(context.sources.every((node) => node.disconnected === 1)).toBe(true);
+    expect(context.oscillators.slice(-2).every((node) => node.disconnected === 0)).toBe(true);
   });
 
   it('cancels current and scheduled notes on mute or hiding, without deferred playback', () => {
