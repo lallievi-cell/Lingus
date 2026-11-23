@@ -513,10 +513,15 @@
 }
 
 .lingus-world__target-card.has-building-controls:not(.has-maritime-controls) {
-  max-height: min(57%, 360px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+}
+
+@media (min-width: 861px) {
+  .lingus-world__target-card.has-building-controls:not(.has-maritime-controls) {
+    max-height: min(57%, 360px);
+  }
 }
 
 .lingus-world__target-card.has-dismiss-control .lingus-world__target-heading {
