@@ -17,6 +17,7 @@ import type { WorldTarget } from '../game/types';
 import type { TargetPresentation } from './targetPresentation';
 
 const stageIcons = {
+  animal: PawPrint,
   carcass: PawPrint,
   custodian: BookOpen,
   food: Leaf,

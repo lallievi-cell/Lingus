@@ -7,6 +7,7 @@ import {
   isInRiverFord,
   isLandPoint,
   isLandSegment,
+  isPaintedDryLand,
   moveOnLand,
   planLandRoute,
   type LandPoint,
@@ -58,6 +59,8 @@ describe('land routes respect the shared painted river', () => {
     expect(state).toEqual(before);
     delete state.mapGeneration!.landNavigation;
     expect(isDryLandPoint(state, ford)).toBe(true);
+    expect(isPaintedDryLand(state, ford)).toBe(false);
+    expect(isPaintedDryLand(state, ford.bankA)).toBe(true);
   });
 
   it('rejects even a three-centimetre forbidden wedge at a ford exit', () => {

@@ -29,6 +29,7 @@ export interface TargetPresentation {
   stage: string;
   kind:
     | 'source'
+    | 'animal'
     | 'ground'
     | 'carcass'
     | 'food'
@@ -156,12 +157,14 @@ export function entityTargetPresentation(
     return {
       label: `${capitalized(animals[entity.kind])}${hasWord(state, 'O_08') ? ` · ${Math.ceil(entity.hp)} salute` : ''}`,
       stage: 'Animale vivo',
-      kind: 'source',
+      kind: 'animal',
       description:
         'Colpire avvia una caccia. La preda va abbattuta prima di poter essere mangiata o raccolta.',
       hint: ['wolf', 'alpha', 'mammoth'].includes(entity.kind)
         ? 'Può difendersi e ferire i cacciatori.'
-        : undefined,
+        : hasWord(state, 'O_04')
+          ? 'Osserva le impronte che lascia quando si sposta su terreno asciutto.'
+          : undefined,
     };
   }
   if (entity.kind === 'berries') {

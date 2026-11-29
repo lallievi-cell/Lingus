@@ -1,4 +1,5 @@
 import type { Unit } from '../game/types';
+import type { AnimalHitPart } from './animalAnimation';
 
 type Point = { x: number; y: number };
 type Facing = -1 | 1;
@@ -16,6 +17,7 @@ type Sample = {
 
 export interface MapMotionSession {
   units: Map<string, Sample>;
+  animalHitParts: Map<string, AnimalHitPart[]>;
   simulationTime: number;
 }
 
@@ -29,7 +31,7 @@ export interface UnitMotion {
 
 /** Presentation history belongs to one map instance, never to a saved Unit. */
 export function createMapMotionSession(): MapMotionSession {
-  return { units: new Map(), simulationTime: -Infinity };
+  return { units: new Map(), animalHitParts: new Map(), simulationTime: -Infinity };
 }
 
 function initialFacing(unit: MotionActor): Facing {

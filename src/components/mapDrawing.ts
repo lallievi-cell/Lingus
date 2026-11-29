@@ -1,7 +1,8 @@
-import type { BuildingKind, GameState, Resource, WorldTarget } from '../game/types';
+import type { BuildingKind, GameState, MapEntity, Resource, WorldTarget } from '../game/types';
 import { hasBuilding, isPlayerBuilding } from '../game/runtime';
 import { FIRE_HEAT } from '../game/thermal';
 import { CORE_DEFAULTS } from '../game/simulation';
+import { isPaintedDryLand } from '../game/landNavigation';
 import { getCalendar } from '../game/calendar';
 import { getWorldSize, getWorldSectorCount, isWorldPointRevealed } from '../game/worldDimensions';
 import {
@@ -45,6 +46,11 @@ import { planCityLabels } from './mapCityLabels';
 import { drawFisheryMarker, drawFishSprite } from './mapCoastArt';
 import { drawBoat, drawHarbor, unitIsSeatedAboard } from './mapMaritimeArt';
 import { drawObservedVoyage } from './mapVoyageArt';
+import {
+  drawWildlifeTracks,
+  leavesWildlifeTracks,
+  type WildlifeTrackSubject,
+} from './mapWildlifeTracks';
 import {
   drawOrderFeedback,
   ORDER_FEEDBACK_DURATION,
@@ -1381,19 +1387,26 @@ export function drawWorld(
         return [boat.id, { ...boat, x: motion.displayX, y: motion.displayY }] as const;
       }),
   );
+  const animalPositions = new Map<string, MapEntity>();
   const renderEntities = new Map(
     state.entities.map((entity) => {
       if (!['deer', 'wolf', 'alpha', 'mammoth'].includes(entity.kind) || entity.hp <= 0)
         return [entity.id, entity] as const;
+      animalPositions.set(entity.id, entity);
       const motion = observeUnitMotion(motionSession, entity, state.time, time, state.paused);
       return [entity.id, { ...entity, x: motion.displayX, y: motion.displayY }] as const;
     }),
   );
+  motionSession.animalHitParts.clear();
   const animalContext: AnimalAnimationContext = {
     reducedMotion: atmosphereOptions?.reducedMotion,
     units: state.units,
     simulationTime: state.time,
     sessionKey: motionSession,
+    isNight: calendar.isNight,
+    positionOf: (id) => animalPositions.get(id),
+    isUnitVisible: (unit) => isVisibleAt(state, unit.x, unit.y),
+    recordHitParts: (id, parts) => motionSession.animalHitParts.set(id, parts),
   };
   const piles = getGroundPiles(state);
   const custodians = new Map(getCustodianStatuses(state).map((status) => [status.unitId, status]));
@@ -1577,6 +1590,21 @@ export function drawWorld(
     );
   }
   const objects: { y: number; draw: () => void }[] = [];
+  const readTracks = !overviewNature && hasConcept(state, 'O_04');
+  const quarry = readTracks
+    ? new Set(
+        state.units
+          .filter(
+            (unit) =>
+              unit.hp > 0 &&
+              (unit.action === 'hunting' || unit.action === 'combat') &&
+              unit.command?.includes('V_03') &&
+              (!unit.factionId || unit.factionId === 'player'),
+          )
+          .map((unit) => unit.targetId),
+      )
+    : undefined;
+  const trackedAnimals: WildlifeTrackSubject[] = [];
   for (const entity of renderEntities.values()) {
     if (
       entity.kind === 'ground' ||
@@ -1593,6 +1621,15 @@ export function drawWorld(
       !state.units.some((u) => u.hp > 0 && Math.hypot(u.x - entity.x, u.y - entity.y) < 20)
     )
       continue;
+    if (
+      quarry &&
+      entity.hp > 0 &&
+      (selected?.id === entity.id || quarry.has(entity.id)) &&
+      leavesWildlifeTracks(entity)
+    ) {
+      if (selected?.id === entity.id) trackedAnimals.unshift(entity);
+      else trackedAnimals.push(entity);
+    }
     const unknown =
       (entity.kind === 'tree' && !hasConcept(state, 'O_03')) ||
       (entity.kind === 'stone' && !hasConcept(state, 'O_02')) ||
@@ -2077,6 +2114,19 @@ export function drawWorld(
         ctx.restore();
       },
     });
+  drawWildlifeTracks(
+    ctx,
+    motionSession,
+    trackedAnimals,
+    state.time,
+    state.paused,
+    {
+      visible: (point) => inView(point) && isVisibleAt(state, point.x, point.y),
+      dry: (point) => isPaintedDryLand(state, point),
+    },
+    calendar.season === 3,
+    atmosphereOptions?.reducedMotion,
+  );
   objects.sort((a, b) => a.y - b.y).forEach((o) => o.draw());
   const fog = drawMapSceneLight(ctx, state, calendar.canonicalPhase, mapWidth, mapHeight, viewport);
   drawRegionalSieges(ctx, state, time, { ...atmosphereOptions, viewport });

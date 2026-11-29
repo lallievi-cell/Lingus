@@ -245,8 +245,14 @@ export function isLandPoint(state: GameState, point: LandPoint) {
 
 /** A traversable ford is still water, so it cannot support a building or town. */
 export function isDryLandPoint(state: GameState, point: LandPoint) {
+  return navigationEnabled(state)
+    ? isPaintedDryLand(state, point)
+    : inside(point, getWorldSize(state));
+}
+
+/** The river remains visible in old regions even when movement ignores its banks. */
+export function isPaintedDryLand(state: GameState, point: LandPoint) {
   if (!inside(point, getWorldSize(state))) return false;
-  if (!navigationEnabled(state)) return true;
   const model = modelFor(state);
   return (
     (!model.coast || coastInlandDistance(model.coast, point) > 0.25) && !pointInRiver(model, point)

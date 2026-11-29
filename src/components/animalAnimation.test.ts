@@ -21,7 +21,7 @@ describe('animal action presentation', () => {
     const state = createGame(6842);
     state.units = state.units.slice(0, 1);
     Object.assign(state.units[0], { x: 250, y: 250 });
-    const deer = animal();
+    const deer = { ...animal(), attacked: true };
     state.entities = [deer];
     const observe = createAnimalAnimationObserver();
     const context = () => ({ units: state.units, simulationTime: state.time });
@@ -30,7 +30,14 @@ describe('animal action presentation', () => {
     updateAnimals(state, 0.1);
     const before = structuredClone(state);
     const moving = observe(deer, state.time, context());
-    expect(moving).toMatchObject({ moving: true, fleeing: true, attacking: false, facing: 1 });
+    expect(moving).toMatchObject({
+      mode: 'fleeing',
+      moving: true,
+      running: true,
+      fleeing: true,
+      attacking: false,
+      facing: 1,
+    });
     expect(observe(deer, state.time, context())).toEqual(moving);
     expect(state).toEqual(before);
   });
@@ -51,6 +58,67 @@ describe('animal action presentation', () => {
     state.time += 1;
     expect(observe(wolf, state.time, context()).attacking).toBe(false);
     expect(wolf.attacked).toBe(true);
+  });
+
+  it('shows the actual approach before a wolf can bite and respects visibility of the person', () => {
+    const state = createGame(6842);
+    state.time = 65;
+    state.units = state.units.slice(0, 1);
+    Object.assign(state.units[0], { x: 250, y: 250, isolation: 0 });
+    const wolf = { ...animal('wolf'), x: 258 };
+    state.entities = [wolf];
+    const observe = createAnimalAnimationObserver();
+    const context = () => ({ units: state.units, simulationTime: state.time, isNight: true });
+    expect(observe(wolf, state.time, context()).mode).toBe('idle');
+    state.time += 0.1;
+    updateAnimals(state, 0.1);
+    expect(wolf.x).toBeLessThan(258);
+    expect(observe(wolf, state.time, context())).toMatchObject({
+      mode: 'stalking',
+      attacking: false,
+      facing: -1,
+    });
+    expect(observe(wolf, state.time, { ...context(), isUnitVisible: () => false })).toMatchObject({
+      mode: 'walking',
+      alert: false,
+      attacking: false,
+    });
+  });
+
+  it('drives limb phases from the path drawn between actual movement samples', () => {
+    const observe = createAnimalAnimationObserver();
+    const deer = animal();
+    const position = { x: deer.x, y: deer.y };
+    const context = { units: [], simulationTime: 0, positionOf: () => position };
+    expect(observe(deer, 0, context).moving).toBe(false);
+    position.x += 0.5;
+    context.simulationTime = 0.25;
+    const start = observe(deer, 0.25, context);
+    expect(start).toMatchObject({ mode: 'walking', speed: 2 });
+    deer.x += 0.2;
+    const next = observe(deer, 0.35, context);
+    expect(next).toMatchObject({ mode: 'walking', speed: 2 });
+    expect(next.legs).not.toEqual(start.legs);
+    expect(
+      next.legs.every(({ reach, lift }) => Math.abs(reach) <= 1 && lift >= 0 && lift <= 1),
+    ).toBe(true);
+
+    const reduced = { ...context, reducedMotion: true };
+    const still = observe(deer, 0.35, reduced);
+    deer.x += 0.15;
+    expect(observe(deer, 0.4, reduced)).toEqual(still);
+    expect(still).toMatchObject({ mode: 'walking', bodyLift: 0, idle: 0 });
+    expect(still.legs).toEqual(Array(4).fill({ reach: 0, lift: 0 }));
+  });
+
+  it('lets a quiet herbivore browse without treating motionless animals as walking', () => {
+    const observe = createAnimalAnimationObserver();
+    const deer = animal();
+    const original = structuredClone(deer);
+    const poses = Array.from({ length: 33 }, (_, sample) => observe(deer, sample / 4));
+    expect(poses.some((pose) => pose.mode === 'grazing' && pose.browse > 0.8)).toBe(true);
+    expect(poses.every((pose) => !pose.moving && pose.bodyLift === 0)).toBe(true);
+    expect(deer).toEqual(original);
   });
 
   it('does not reuse motion and recoil after a new game or time rewind', () => {
@@ -84,7 +152,7 @@ describe('animal action presentation', () => {
       dead: true,
       moving: false,
       attacking: false,
-      gait: 0,
+      bodyLift: 0,
       hurt: 0,
     });
   });

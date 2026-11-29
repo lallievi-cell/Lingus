@@ -518,6 +518,9 @@ export function WorldMap({
         } else {
           addArt('entity', e.id, e.x, e.y, e.kind === 'berries' ? 31 : 39, 24, 16, 20);
         }
+        if (e.hp > 0)
+          for (const part of motionSessionRef.current.animalHitParts.get(e.id) ?? [])
+            addArt('entity', e.id, e.x, e.y, part.rx, part.ry, -part.y, 0, part.x);
       });
       current.buildings
         .filter((b) => b.hp > 0 && (!current.urbanized || b.kind === 'harbor'))

@@ -1,5 +1,10 @@
 import type { MapEntity } from '../game/types';
-import { observeAnimalAnimation, type AnimalAnimationContext } from './animalAnimation';
+import {
+  observeAnimalAnimation,
+  type AnimalAnimationContext,
+  type AnimalHitPart,
+  type AnimalPose,
+} from './animalAnimation';
 import { drawNaturalAtlas } from './mapNaturalAtlas';
 
 /** Illustrated natural objects. Coordinates are local to the real ground anchor. */
@@ -627,682 +632,859 @@ function paintRock(
   }
 }
 
-function animalBody(
+type AnimalForm = 'deer' | 'wolf' | 'mammoth';
+type Coat = { sun: string; middle: string; shade: string; outline: string; cream: string };
+type FurSculpture = {
+  silhouette: string;
+  planes: readonly (readonly [path: string, fill: 'sun' | 'shade' | 'cream', alpha: number])[];
+  brush: Bounds;
+  sweep: number;
+};
+
+const deerCoats: readonly Coat[] = [
+  { sun: '#e1b580', middle: '#a16f4e', shade: '#573923', outline: '#493528', cream: '#f3dbab' },
+  { sun: '#c9b497', middle: '#8f765f', shade: '#514036', outline: '#4b3c32', cream: '#f1dfbf' },
+];
+const wolfCoats: readonly Coat[] = [
+  { sun: '#bfb9a1', middle: '#77786d', shade: '#404943', outline: '#303730', cream: '#e1d5b8' },
+  { sun: '#e0dacc', middle: '#858982', shade: '#454b47', outline: '#333b37', cream: '#eee3ce' },
+  { sun: '#acac96', middle: '#515750', shade: '#343d37', outline: '#29322d', cream: '#d1c9af' },
+  { sun: '#c4c3b4', middle: '#626862', shade: '#363e3b', outline: '#2e3532', cream: '#e4dac3' },
+];
+const mammothCoats: readonly Coat[] = [
+  { sun: '#c29767', middle: '#8c664d', shade: '#523f34', outline: '#41352d', cream: '#d4ad78' },
+  { sun: '#c9aa84', middle: '#8e7258', shade: '#554737', outline: '#453a31', cream: '#dbbe92' },
+];
+
+const animalTorso: Record<AnimalForm, FurSculpture> = {
+  deer: {
+    silhouette:
+      'M-25 -21 C-25 -28 -19 -31 -13 -29 C-5 -26 1 -26 8 -29 ' +
+      'C16 -32 22 -28 21 -21 C21 -15 16 -10 10 -10 ' +
+      'C4 -11 -1 -15 -8 -14 C-14 -13 -17 -10 -21 -12 Q-26 -15 -25 -21 Z',
+    planes: [
+      ['M-26 -20 Q-25 -30 -18 -30 L-13 -26 Q-17 -23 -16 -17 L-20 -11 Z', 'cream', 0.79],
+      ['M-23 -23 Q-17 -31 -12 -29 Q-4 -25 7 -27 L9 -23 Q-4 -21 -14 -25 Z', 'sun', 0.76],
+      ['M-18 -14 Q-10 -19 2 -17 Q9 -14 15 -17 L10 -9 Q2 -13 -6 -13 Z', 'cream', 0.69],
+      ['M5 -18 Q12 -26 20 -24 L22 -16 L10 -9 Q8 -13 5 -18 Z', 'shade', 0.46],
+      ['M9 -23 Q15 -31 21 -23 Q17 -20 14 -16 Q10 -16 9 -23 Z', 'sun', 0.55],
+    ],
+    brush: [-25, -31, 46, 22],
+    sweep: 0.48,
+  },
+  wolf: {
+    silhouette:
+      'M-28 -20 C-29 -27 -23 -31 -16 -30 C-8 -26 0 -26 7 -30 ' +
+      'L12 -34 L14 -31 L19 -34 L21 -31 Q27 -29 25 -22 ' +
+      'L25 -16 L22 -17 L20 -11 L16 -12 L13 -9 Q7 -11 3 -13 ' +
+      'Q-5 -14 -12 -16 Q-23 -10 -27 -16 Z',
+    planes: [
+      [
+        'M-28 -25 Q-21 -30 -15 -28 Q-4 -26 9 -29 L17 -33 L19 -29 Q14 -23 6 -22 L-10 -24 L-20 -22 Z',
+        'shade',
+        0.83,
+      ],
+      ['M-29 -18 Q-24 -25 -18 -24 Q-11 -21 -18 -15 L-24 -13 Z', 'sun', 0.81],
+      [
+        'M-19 -19 L-13 -20 L-5 -19 L-3 -17 L5 -18 L9 -17 L14 -20 L16 -13 L11 -9 L-1 -14 L-13 -15 Z',
+        'cream',
+        0.69,
+      ],
+      [
+        'M9 -22 Q16 -33 22 -28 L26 -22 L21 -19 L20 -16 L16 -17 L14 -13 L12 -17 L7 -17 Z',
+        'cream',
+        0.59,
+      ],
+    ],
+    brush: [-28, -34, 54, 25],
+    sweep: -0.42,
+  },
+  mammoth: {
+    silhouette:
+      'M-34 -18 C-38 -32 -30 -44 -20 -46 C-12 -47 -8 -51 -1 -54 ' +
+      'C10 -61 25 -55 29 -44 Q41 -44 39 -32 Q37 -21 28 -19 ' +
+      'L24 -8 L20 -12 L15 -6 L9 -10 L3 -7 L-1 -11 L-9 -8 L-13 -12 ' +
+      'C-23 -10 -31 -12 -34 -18 Z',
+    planes: [
+      ['M-36 -25 Q-29 -44 -21 -45 Q-11 -45 -1 -51 Q-7 -41 -14 -32 Q-24 -29 -28 -21 Z', 'sun', 0.71],
+      [
+        'M-21 -21 Q-11 -29 -7 -43 Q2 -62 15 -53 Q22 -47 24 -40 Q11 -41 7 -26 Q-4 -18 -8 -13 Z',
+        'sun',
+        0.69,
+      ],
+      ['M21 -42 Q29 -48 38 -41 L40 -32 Q36 -20 26 -20 Q22 -23 21 -42 Z', 'shade', 0.59],
+      [
+        'M-31 -21 Q-19 -19 -9 -24 L-2 -21 L5 -25 L13 -22 L20 -28 L25 -24 L31 -20 L24 -6 L-21 -8 Z',
+        'shade',
+        0.68,
+      ],
+    ],
+    brush: [-35, -56, 74, 50],
+    sweep: 0.22,
+  },
+};
+
+function furSculpture(
   ctx: CanvasRenderingContext2D,
-  kind: string,
-  variant: number,
-  dead: boolean,
-  winter: boolean,
+  art: FurSculpture,
+  coat: Coat,
+  grain: number,
+  textureLength = 2.6,
 ) {
-  const random = randomFrom(variant * 381 + 4829);
-  const mammoth = kind === 'mammoth',
-    wolf = kind === 'wolf' || kind === 'alpha';
-  const dark = mammoth ? '#493a2b' : wolf ? '#35403b' : '#624534';
-  const coat = mammoth ? '#8e6945' : wolf ? '#6e7769' : '#a8784d';
-  if (dead) {
-    shade(ctx, 3, 2, mammoth ? 43 : 28, 9, 0.23);
-    const size = mammoth ? 1.5 : kind === 'alpha' ? 1.2 : 1;
-    ctx.scale(size, size);
-    ctx.beginPath();
-    ctx.moveTo(-20, -2);
-    ctx.bezierCurveTo(-19, -16, 6, -15, 14, -7);
-    ctx.bezierCurveTo(21, -8, 27, -2, 22, 2);
-    ctx.bezierCurveTo(12, 8, -12, 8, -20, -2);
-    ctx.closePath();
-    ctx.fillStyle = coat;
-    ctx.fill();
-    ellipse(ctx, -5, -4, 13, 4, mammoth ? '#b49464' : wolf ? '#abb2a0' : '#cba267', -0.1);
-    ellipse(ctx, 10, 0.8, 7, 3, '#493e315c', 0.1);
-    stroke(
-      ctx,
-      [
-        [-11, 2],
-        [-16, 9],
-        [-23, 9],
-      ],
-      dark,
-      2,
-    );
-    stroke(
-      ctx,
-      [
-        [7, 3],
-        [12, 10],
-        [19, 9],
-      ],
-      dark,
-      2,
-    );
-    stroke(
-      ctx,
-      [
-        [19, -2],
-        [22, -1],
-      ],
-      '#382f28',
-      1,
-    );
-    stroke(
-      ctx,
-      [
-        [-4, -9],
-        [-5, 2],
-      ],
-      '#d8c8a4',
-      1,
-    );
-    stroke(
-      ctx,
-      [
-        [1, -9],
-        [0, 2],
-      ],
-      '#d8c8a4',
-      1,
-    );
-    stroke(
-      ctx,
-      [
-        [6, -8],
-        [5, 2],
-      ],
-      '#d8c8a4',
-      1,
-    );
-    return;
+  const [x, y, width, height] = art.brush;
+  const outline = new Path2D(art.silhouette);
+  const pigment = ctx.createLinearGradient(x + width * 0.22, y, x + width * 0.72, y + height);
+  pigment.addColorStop(0, coat.sun);
+  pigment.addColorStop(0.46, coat.middle);
+  pigment.addColorStop(1, coat.shade);
+  ctx.fillStyle = pigment;
+  ctx.fill(outline);
+  ctx.save();
+  ctx.clip(outline);
+  for (const [shape, color, alpha] of art.planes) {
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = coat[color];
+    ctx.fill(new Path2D(shape));
   }
-  if (mammoth) {
-    const gradient = ctx.createLinearGradient(-30, -53, 30, -4);
-    gradient.addColorStop(0, '#d0a365');
-    gradient.addColorStop(0.3, '#aa7e4c');
-    gradient.addColorStop(0.68, '#79573c');
-    gradient.addColorStop(1, '#483b2e');
-    ctx.beginPath();
-    ctx.moveTo(-33, -14);
-    ctx.bezierCurveTo(-40, -44, -20, -57, -7, -48);
-    ctx.bezierCurveTo(8, -56, 23, -45, 25, -32);
-    ctx.bezierCurveTo(40, -29, 33, -11, 22, -10);
-    ctx.bezierCurveTo(3, -2, -24, 0, -33, -14);
-    ctx.closePath();
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    ctx.strokeStyle = '#473c2c';
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
-    // Broad shoulder planes survive the normal play scale; fine hairs sit on top.
-    ellipse(ctx, -17, -36, 13, 14, '#d0a66b5c', -0.55);
-    ellipse(ctx, 10, -32, 11, 15, '#c7985e42', -0.25);
-    polygon(
+  const random = randomFrom(grain);
+  const strands = Math.floor(width * height * 0.12);
+  for (let index = 0; index < strands; index++) {
+    const sx = x + random() * width;
+    const sy = y + random() * height;
+    const length = textureLength * (0.3 + random());
+    const light = random();
+    ctx.globalAlpha = 0.1 + random() * 0.24;
+    stroke(
       ctx,
       [
-        [-34, -22],
-        [-23, -16],
-        [-6, -14],
-        [6, -20],
-        [15, -11],
-        [2, -7],
-        [-20, -5],
+        [sx, sy],
+        [sx + (art.sweep + (random() - 0.5) * 0.55) * length, sy + length],
       ],
-      '#4f3c2f65',
+      light < 0.44 ? coat.shade : light > 0.78 ? coat.cream : coat.sun,
+      0.35 + random() * 0.75,
     );
-    ellipse(ctx, 27, -34, 1.2, 1.1, '#292c23');
-    for (let i = 0; i < 48; i++) {
-      const x = -29 + random() * 47,
-        y = -16 - random() * 26;
-      stroke(
-        ctx,
-        [
-          [x, y],
-          [x - 0.3 + random(), y + 2 + random() * 5],
-        ],
-        i % 3 ? '#4d392c70' : '#e1bd7c90',
-        i % 3 ? 0.7 : 1,
-      );
-    }
-    return;
   }
-  if (wolf) wolfBody(ctx, winter);
-  else deerBody(ctx, winter);
-}
-
-function deerBody(ctx: CanvasRenderingContext2D, winter: boolean) {
-  const coat = ctx.createLinearGradient(-13, -27, 8, -8);
-  coat.addColorStop(0, winter ? '#bcaa8b' : '#d9aa71');
-  coat.addColorStop(0.47, winter ? '#967d65' : '#a8784d');
-  coat.addColorStop(1, '#624534');
-  ctx.beginPath();
-  ctx.moveTo(-21.8, -16.4);
-  ctx.bezierCurveTo(-21.7, -24.5, -16.3, -26.5, -10.9, -25.1);
-  ctx.bezierCurveTo(-5, -23.1, -0.7, -22.5, 4.7, -24.5);
-  ctx.quadraticCurveTo(13.2, -27.3, 15.9, -19.6);
-  ctx.quadraticCurveTo(19.7, -12.3, 12, -8.4);
-  ctx.bezierCurveTo(5.5, -7.8, 2.9, -12.5, -8.7, -12.1);
-  ctx.quadraticCurveTo(-16, -7.7, -21.8, -16.4);
-  ctx.closePath();
-  ctx.fillStyle = coat;
-  ctx.fill();
-  ctx.save();
-  ctx.clip();
-  polygon(
-    ctx,
-    [
-      [-21.4, -18.5],
-      [-18.7, -22.3],
-      [-13.2, -22.5],
-      [-9.8, -20.6],
-      [-11.6, -16.3],
-      [-15.1, -12],
-      [-19.4, -12.7],
-    ],
-    '#d7be947d',
-  );
-  polygon(
-    ctx,
-    [
-      [-18.3, -13.4],
-      [-13.1, -15.7],
-      [-2.7, -14.8],
-      [4.2, -12.2],
-      [10.5, -14],
-      [10.5, -8],
-      [-11.4, -9.6],
-    ],
-    '#dcc39d90',
-  );
-  polygon(
-    ctx,
-    [
-      [0.7, -19.1],
-      [8.4, -24.5],
-      [15.8, -21],
-      [16.6, -16],
-      [14.3, -11.2],
-      [9.8, -9],
-      [7.6, -15.1],
-    ],
-    '#69453168',
-  );
-  stroke(
-    ctx,
-    [
-      [-18.8, -24.4],
-      [-11.6, -24.5],
-      [-4.6, -23],
-      [1.9, -23.4],
-    ],
-    '#f4cc8d8c',
-    1.07,
-  );
-  stroke(
-    ctx,
-    [
-      [-3.7, -16.3],
-      [0.2, -15.8],
-      [2.7, -14.9],
-    ],
-    '#6d493c92',
-    0.77,
-  );
-  stroke(
-    ctx,
-    [
-      [11.2, -20.4],
-      [9.28, -16.7],
-      [10.42, -13.8],
-    ],
-    '#d9b18491',
-    1.2,
-  );
   ctx.restore();
+  ctx.strokeStyle = coat.outline;
+  ctx.lineWidth = 0.9;
+  ctx.lineJoin = 'round';
+  ctx.stroke(outline);
 }
 
-function wolfBody(ctx: CanvasRenderingContext2D, winter: boolean) {
-  const coat = ctx.createLinearGradient(-11, -27, 7, -9);
-  coat.addColorStop(0, winter ? '#a8ac9d' : '#939d91');
-  coat.addColorStop(0.59, winter ? '#737a71' : '#5f6b61');
-  coat.addColorStop(1, '#35403b');
-  ctx.beginPath();
-  ctx.moveTo(-21.2, -14.6);
-  ctx.bezierCurveTo(-22, -23.5, -14.4, -25.7, -8.1, -24.1);
-  ctx.quadraticCurveTo(0.3, -22.5, 5.5, -25.4);
-  ctx.lineTo(8.6, -27.4);
-  ctx.lineTo(9.2, -25.8);
-  ctx.quadraticCurveTo(17.8, -28.2, 17.3, -16.6);
-  ctx.lineTo(15.7, -12.1);
-  ctx.lineTo(13.7, -12.4);
-  ctx.quadraticCurveTo(11.4, -7.7, 6, -8.35);
-  ctx.quadraticCurveTo(2.4, -10.5, -7.9, -13.1);
-  ctx.quadraticCurveTo(-17.9, -7.6, -21.2, -14.6);
-  ctx.closePath();
-  ctx.fillStyle = coat;
-  ctx.fill();
+const deerNeck: FurSculpture = {
+  silhouette:
+    'M-8 7 Q-2 1 0 -10 Q2 -17 7 -23 Q10 -27 14 -26 ' +
+    'Q20 -26 23 -23 L29 -20 Q33 -20 32 -17 Q31 -14 25 -14 ' +
+    'L20 -16 L16 -18 Q13 -14 13 -10 Q11 2 6 8 Q0 11 -8 7 Z',
+  planes: [
+    ['M1 7 Q7 1 8 -9 Q10 -18 15 -22 L17 -19 Q14 -16 13 -11 Q12 0 7 7 Z', 'cream', 0.76],
+    ['M15 -22 Q21 -27 26 -21 L31 -19 L31 -16 L23 -16 L18 -19 Z', 'cream', 0.71],
+    ['M-3 3 Q3 -6 4 -12 Q7 -20 15 -23 L14 -20 Q9 -15 8 -9 L3 4 Z', 'sun', 0.84],
+  ],
+  brush: [-8, -27, 40, 37],
+  sweep: -0.5,
+};
+
+function deerHead(ctx: CanvasRenderingContext2D, coat: Coat, variant: number, antlers: boolean) {
+  // The far ear and second antler sit in the darker plane behind the brow.
   ctx.save();
-  ctx.clip();
+  ctx.rotate(-0.07);
   polygon(
     ctx,
     [
-      [-20.7, -20.7],
-      [-15.2, -25],
-      [-7.25, -23.9],
-      [-0.7, -22.6],
-      [7.9, -27],
-      [13.9, -24.3],
-      [9.89, -20.8],
-      [1.2, -18.3],
-      [-5.6, -20.5],
-      [-12.7, -19.1],
+      [15, -22],
+      [15, -32],
+      [20, -36],
+      [22, -31],
+      [20, -24],
     ],
-    '#303c37bf',
+    coat.shade,
   );
-  polygon(
-    ctx,
-    [
-      [-22.6, -15.2],
-      [-16.7, -20.2],
-      [-12.7, -18.9],
-      [-11.5, -15.2],
-      [-14.2, -10.8],
-      [-18.8, -10.33],
-    ],
-    '#b0afa08d',
-  );
-  polygon(
-    ctx,
-    [
-      [5.5, -21.6],
-      [10.8, -24.15],
-      [16.1, -21],
-      [16.35, -15.3],
-      [12.1, -13.1],
-      [10.4, -8.91],
-      [7.5, -11.07],
-      [6.5, -15.7],
-      [3.3, -15.9],
-    ],
-    winter ? '#d4d4c2a6' : '#acae9c93',
-  );
-  polygon(
-    ctx,
-    [
-      [-13.5, -16],
-      [-2.3, -16.9],
-      [5.4, -14.7],
-      [7.64, -11.52],
-      [-7.95, -12.7],
-    ],
-    '#d4c6a17e',
-  );
-  stroke(
-    ctx,
-    [
-      [-18.3, -22.6],
-      [-13.34, -23.46],
-      [-7.78, -22.4],
-    ],
-    '#c8c6a3a1',
-    0.85,
-  );
-  stroke(
-    ctx,
-    [
-      [4.84, -22.5],
-      [3.5, -19.36],
-      [7.38, -17.17],
-    ],
-    '#d7cdb1a4',
-    0.79,
-  );
-  stroke(
-    ctx,
-    [
-      [9.36, -21.71],
-      [8.75, -18.3],
-      [11.13, -16.5],
-    ],
-    '#e4dbc5a6',
-    0.66,
-  );
+  if (antlers) {
+    stroke(
+      ctx,
+      [
+        [16, -24],
+        [17, -34],
+        [22, -41],
+        [22, -46],
+      ],
+      '#715a42',
+      1.7,
+    );
+    stroke(
+      ctx,
+      [
+        [18, -35],
+        [13, -40],
+        [12, -44],
+      ],
+      '#715a42',
+      1.15,
+    );
+    stroke(
+      ctx,
+      [
+        [22, -41],
+        [27, -45],
+      ],
+      '#715a42',
+      1.06,
+    );
+  }
   ctx.restore();
+  furSculpture(ctx, deerNeck, coat, 1571 + variant * 212, 1.8);
+  polygon(
+    ctx,
+    [
+      [12, -24],
+      [5, -26],
+      [1, -33],
+      [5, -33],
+      [11, -30],
+      [16, -25],
+    ],
+    coat.sun,
+  );
+  polygon(
+    ctx,
+    [
+      [13, -25],
+      [6, -27],
+      [4, -31],
+      [8, -29],
+    ],
+    coat.shade,
+  );
+  if (antlers) {
+    stroke(
+      ctx,
+      [
+        [11, -24],
+        [7, -33],
+        [7, -39],
+        [3, -48],
+      ],
+      '#594731',
+      2.4,
+    );
+    stroke(
+      ctx,
+      [
+        [7, -34],
+        [1, -37],
+        [-2, -43],
+      ],
+      '#6c593e',
+      1.8,
+    );
+    stroke(
+      ctx,
+      [
+        [7, -39],
+        [13, -43],
+        [14, -48],
+      ],
+      '#6c593e',
+      1.46,
+    );
+    stroke(
+      ctx,
+      [
+        [6, -43],
+        [2, -44],
+        [-1, -47],
+      ],
+      '#927c56',
+      0.98,
+    );
+    stroke(
+      ctx,
+      [
+        [8, -33],
+        [8.5, -38],
+        [5.3, -45],
+      ],
+      '#c2a97d',
+      0.7,
+    );
+  }
+  ellipse(ctx, 30.5, -18.7, 1.75, 1.48, coat.outline, 0.15);
+  ellipse(ctx, 20.3, -22.15, 1.56, 1.04, '#393226', 0.05);
+  ellipse(ctx, 20.5, -22.6, 0.44, 0.36, '#eddab3');
+  stroke(
+    ctx,
+    [
+      [24.5, -16.8],
+      [29.2, -16.5],
+    ],
+    coat.shade,
+    0.72,
+  );
 }
 
-function deerHead(ctx: CanvasRenderingContext2D, variant: number, angle: number, alert: boolean) {
-  ctx.save();
-  ctx.translate(9, -17);
-  ctx.rotate(angle);
-  const coat = ctx.createLinearGradient(6, -15, 12, 5);
-  coat.addColorStop(0, '#d9b182');
-  coat.addColorStop(0.45, '#a77551');
-  coat.addColorStop(1, '#644638');
-  ctx.beginPath();
-  ctx.moveTo(-4.85, 7);
-  ctx.bezierCurveTo(1.5, 1.7, 1.69, -10.8, 7.4, -14.39);
-  ctx.quadraticCurveTo(11.5, -17.3, 16.97, -12.43);
-  ctx.lineTo(22.83, -9.38);
-  ctx.quadraticCurveTo(24.32, -7.31, 21.26, -6.47);
-  ctx.lineTo(15.55, -6.2);
-  ctx.lineTo(11.7, -8);
-  ctx.bezierCurveTo(9.4, -4.83, 8.73, 4.89, 5.62, 7.61);
-  ctx.quadraticCurveTo(0.15, 10.27, -4.85, 7);
-  ctx.closePath();
-  ctx.fillStyle = coat;
-  ctx.fill();
-  polygon(
-    ctx,
+const wolfMask: FurSculpture = {
+  silhouette:
+    'M-11 -3 Q-8 -12 -2 -13 Q3 -14 7 -10 L12 -6 Q16 -5 21 -2 ' +
+    'L23 -0.2 L22 2 Q18 4 12 3 L8 6 L5 5 L2 8 L-1 6 L-4 7 Q-10 3 -11 -3 Z',
+  planes: [
+    ['M-10 -4 Q-8 -13 0 -13 Q5 -13 9 -8 L14 -5 L10 -3 L5 -4 L2 -7 L-4 -5 Z', 'shade', 0.83],
     [
-      [17.69, -10.9],
-      [22.1, -9.39],
-      [22.54, -7.18],
-      [16.52, -6.58],
-      [12.6, -8.74],
+      'M-6 0 L0 -5 L4 -2 L9 -2 L11 0 L15 -0.8 L22 0.5 L18 2.5 L11 3 L7 5 L5 4 L2 7 L-1 4 L-4 5 Z',
+      'cream',
+      0.77,
     ],
-    '#d5bb947b',
-  );
-  polygon(
-    ctx,
-    [
-      [12.58, -9.96],
-      [11.51, -4.84],
-      [8.7, 1.5],
-      [5.56, 6.83],
-      [0.72, 7.82],
-      [4.8, 3.1],
-      [6.2, -3.93],
-      [8.21, -8.63],
-    ],
-    '#e6cca88f',
-  );
-  stroke(
-    ctx,
-    [
-      [4.23, -8.2],
-      [5.7, -11.3],
-      [9.19, -13.28],
-    ],
-    '#f1cc978a',
-    1.07,
-  );
+    ['M-6 -7 Q-4 -12 0 -12 L5 -10 L8 -7 L4 -7 Q0 -8 -3 -6 Z', 'sun', 0.69],
+  ],
+  brush: [-11, -14, 35, 22],
+  sweep: -0.65,
+};
 
-  const earTip = alert ? -23.75 : -21.16;
+function wolfHead(ctx: CanvasRenderingContext2D, coat: Coat) {
   polygon(
     ctx,
     [
-      [9.72, -12.06],
-      [4.13, -15.28],
-      [0.65, earTip],
-      [5.23, earTip + 1.1],
-      [10.39, -16.65],
+      [3, -10],
+      [5, -20],
+      [8, -22],
+      [11, -15],
+      [10, -9],
     ],
-    '#a87e58',
+    coat.shade,
+  );
+  furSculpture(ctx, wolfMask, coat, 7067, 1.7);
+  polygon(
+    ctx,
+    [
+      [-4, -9],
+      [-6, -21],
+      [-4, -23],
+      [3, -18],
+      [7, -11],
+    ],
+    coat.outline,
   );
   polygon(
     ctx,
     [
-      [8.67, -14.11],
-      [4.34, -16.07],
-      [2.43, earTip + 1.69],
-      [7.04, earTip + 3.36],
+      [-2, -11],
+      [-4, -20],
+      [1, -16],
+      [3, -12],
     ],
-    '#674a3c',
-  );
-  polygon(
-    ctx,
-    [
-      [12.58, -13.12],
-      [15.11, earTip + 2],
-      [19.83, earTip + 0.99],
-      [18.16, -15.38],
-      [15.65, -12.39],
-    ],
-    '#b9956d',
+    '#ab9477',
   );
   stroke(
     ctx,
     [
-      [14.52, -15.8],
-      [17.13, earTip + 2.6],
+      [-4, -21],
+      [-1, -19],
+      [3, -14],
     ],
-    '#785a48',
+    coat.sun,
+    0.75,
+  );
+  ellipse(ctx, 22, -0.5, 2.05, 1.56, '#282c26', 0.25);
+  stroke(
+    ctx,
+    [
+      [17, 1.2],
+      [21, 0.9],
+    ],
+    coat.shade,
     0.95,
   );
-  ellipse(ctx, 22.42, -8.41, 1.37, 1.05, '#41332b', 0.22);
   stroke(
     ctx,
     [
-      [14.78, -11.7],
-      [16.17, -11.25],
+      [6.2, -6.6],
+      [9.2, -5.32],
     ],
-    '#423328',
-    1.32,
+    '#282b26',
+    1.35,
   );
-  ellipse(ctx, 15.27, -11.68, 0.31, 0.29, '#f0d298');
-  if (variant % 3 !== 1) {
-    stroke(
+  ellipse(ctx, 7.9, -5.8, 0.64, 0.45, '#cca464');
+}
+
+function wolfJaw(ctx: CanvasRenderingContext2D, coat: Coat, bite: number) {
+  ctx.save();
+  ctx.translate(7, 1.5);
+  ctx.rotate(bite * 0.43);
+  polygon(
+    ctx,
+    [
+      [-0.8, -2],
+      [15, -2],
+      [13.5, 1.5],
+      [5, 4.2],
+      [-0.5, 2.5],
+    ],
+    coat.shade,
+  );
+  stroke(
+    ctx,
+    [
+      [2, 3.05],
+      [7, 3.05],
+      [13.5, 0.98],
+    ],
+    coat.cream,
+    1.1,
+  );
+  if (bite > 0.35)
+    polygon(
       ctx,
       [
-        [10.67, -14.72],
-        [8.15, -19.87],
-        [7.65, -25.6],
-        [4.91, -30.34],
+        [10.5, -1.2],
+        [13.1, -1.6],
+        [11.5, 1.5],
       ],
-      '#625747',
-      1.51,
+      '#eee0c4',
     );
-    stroke(
-      ctx,
-      [
-        [8.14, -21.36],
-        [4.16, -23.43],
-        [1.65, -28.76],
-      ],
-      '#756449',
-      1.13,
-    );
-    stroke(
-      ctx,
-      [
-        [7.76, -24.59],
-        [11.31, -28.89],
-      ],
-      '#8c7b5f',
-      0.87,
-    );
-    stroke(
-      ctx,
-      [
-        [13.33, -15.9],
-        [15.81, -22.94],
-        [20.23, -28.32],
-      ],
-      '#94826a',
-      1.11,
-    );
-    stroke(
-      ctx,
-      [
-        [15.81, -22.94],
-        [14.81, -26.86],
-      ],
-      '#94826a',
-      0.81,
-    );
-  }
   ctx.restore();
 }
 
-function wolfHead(ctx: CanvasRenderingContext2D, winter: boolean, angle: number, bite: number) {
-  ctx.save();
-  ctx.translate(10.5, -17.85);
-  ctx.rotate(angle);
-  const coat = ctx.createLinearGradient(-1, -10.85, 14, 6.34);
-  coat.addColorStop(0, winter ? '#bfc0af' : '#a8aa99');
-  coat.addColorStop(0.49, '#737e73');
-  coat.addColorStop(1, '#3d4944');
-  ctx.beginPath();
-  ctx.moveTo(-8.05, -5.28);
-  ctx.bezierCurveTo(-4.89, -9.24, 2.95, -11.3, 6.3, -6.41);
-  ctx.lineTo(10.23, -2.6);
-  ctx.lineTo(20.29, 0.36);
-  ctx.lineTo(21.19, 2.69);
-  ctx.lineTo(15.22, 4.23);
-  ctx.lineTo(9.54, 4.11);
-  ctx.lineTo(7.53, 6.9);
-  ctx.lineTo(4.45, 5.97);
-  ctx.lineTo(2.97, 8.19);
-  ctx.quadraticCurveTo(-3.63, 7.88, -8.05, -5.28);
-  ctx.closePath();
-  ctx.fillStyle = coat;
-  ctx.fill();
+const mammothMask: FurSculpture = {
+  silhouette:
+    'M-17 -6 Q-15 -16 -9 -17 Q3 -19 9 -13 Q15 -8 13 0 ' +
+    'Q12 7 7 10 L2 13 L-1 9 L-6 10 L-9 6 L-13 7 Q-18 2 -17 -6 Z',
+  planes: [
+    ['M-12 4 Q-16 -3 -12 -11 Q-9 -16 1 -16 Q0 -10 -4 -6 Q-5 1 -8 5 Z', 'shade', 0.72],
+    ['M-9 -9 Q-4 -17 4 -15 Q10 -13 11 -6 Q5 -11 2 -6 L-1 -1 L-5 -2 Z', 'sun', 0.73],
+    ['M1 -4 Q4 -8 11 -8 L15 -4 L13 4 Q8 1 3 4 Z', 'cream', 0.34],
+  ],
+  brush: [-17, -18, 31, 30],
+  sweep: 0.32,
+};
+
+function mammothHead(ctx: CanvasRenderingContext2D, coat: Coat) {
+  furSculpture(ctx, mammothMask, coat, 531, 4);
+  stroke(
+    ctx,
+    [
+      [-12, -9],
+      [-7, -11],
+      [-5, -8],
+      [-7, 0],
+      [-12, 4],
+    ],
+    coat.sun,
+    0.9,
+  );
+  ellipse(ctx, 8.6, -5.4, 1.55, 1.03, '#32271e', -0.11);
+  ellipse(ctx, 8.9, -5.62, 0.42, 0.34, '#ecdbaf');
+}
+
+function mammothTrunk(ctx: CanvasRenderingContext2D, coat: Coat, curl: number) {
+  const tipX = 22 + curl * 3.7;
+  const tipY = 29 - curl * 10;
+  const trunk = (offset: number) => {
+    ctx.beginPath();
+    ctx.moveTo(9 + offset, -1);
+    ctx.bezierCurveTo(15 + offset, 7, 8 + offset, 20 - curl * 4, 13 + offset, 27 - curl * 7);
+    ctx.bezierCurveTo(17 + offset, 34 - curl * 6, tipX + offset, tipY + 4, tipX + offset, tipY);
+  };
+  trunk(0);
+  ctx.strokeStyle = coat.outline;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 8;
+  ctx.stroke();
+  ctx.strokeStyle = coat.middle;
+  ctx.lineWidth = 6.2;
+  ctx.stroke();
+  trunk(-1.3);
+  ctx.strokeStyle = coat.sun;
+  ctx.lineWidth = 1.15;
+  ctx.stroke();
+}
+
+function mammothTusks(ctx: CanvasRenderingContext2D) {
+  const ivory = new Path2D(
+    'M7 5 Q20 19 29 10 Q36 3 34 -3 Q32 6 27 7 Q19 12 9 2 Z ' +
+      'M2 7 Q13 19 26 16 Q30 14 31 10 Q29 12 25 12 Q14 13 4 4 Z',
+  );
+  ctx.fillStyle = '#e6cf9f';
+  ctx.fill(ivory);
+  ctx.strokeStyle = '#987d59';
+  ctx.lineWidth = 0.86;
+  ctx.stroke(ivory);
+  stroke(
+    ctx,
+    [
+      [10, 6.4],
+      [19, 12.7],
+      [24.5, 11.3],
+      [30.2, 7.3],
+    ],
+    '#f8e7bf',
+    0.7,
+  );
+}
+
+type LegArt = {
+  joint: Point;
+  hipWidth: number;
+  kneeWidth: number;
+  hoofWidth: number;
+  reach: number;
+  lift: number;
+  hock: number;
+  plant: Point;
+};
+const legArtwork: Record<AnimalForm, readonly LegArt[]> = {
+  deer: [
+    {
+      joint: [-18, -20],
+      hipWidth: 6.8,
+      kneeWidth: 3.35,
+      hoofWidth: 3.15,
+      reach: 11,
+      lift: 9,
+      hock: 7,
+      plant: [-18, -2],
+    },
+    {
+      joint: [-17, -20],
+      hipWidth: 8.9,
+      kneeWidth: 3.65,
+      hoofWidth: 3.25,
+      reach: 11,
+      lift: 9,
+      hock: 7,
+      plant: [-13, 1.2],
+    },
+    {
+      joint: [14, -21],
+      hipWidth: 6.2,
+      kneeWidth: 3.18,
+      hoofWidth: 2.8,
+      reach: 11,
+      lift: 9,
+      hock: 2,
+      plant: [10, -2.4],
+    },
+    {
+      joint: [15, -22],
+      hipWidth: 7.5,
+      kneeWidth: 3.4,
+      hoofWidth: 3.15,
+      reach: 11,
+      lift: 9,
+      hock: 2,
+      plant: [17, 1.2],
+    },
+  ],
+  wolf: [
+    {
+      joint: [-17, -19],
+      hipWidth: 8,
+      kneeWidth: 4.25,
+      hoofWidth: 3.55,
+      reach: 10,
+      lift: 7,
+      hock: 8,
+      plant: [-22, -2.3],
+    },
+    {
+      joint: [-17, -21],
+      hipWidth: 10.1,
+      kneeWidth: 5.2,
+      hoofWidth: 4.35,
+      reach: 10,
+      lift: 7,
+      hock: 7,
+      plant: [-14, 0.9],
+    },
+    {
+      joint: [16, -21],
+      hipWidth: 8,
+      kneeWidth: 4.1,
+      hoofWidth: 3.55,
+      reach: 9,
+      lift: 7,
+      hock: 2,
+      plant: [11, -2.3],
+    },
+    {
+      joint: [17, -23],
+      hipWidth: 10,
+      kneeWidth: 4.6,
+      hoofWidth: 4.15,
+      reach: 9,
+      lift: 7,
+      hock: 2,
+      plant: [19, 0.9],
+    },
+  ],
+  mammoth: [
+    {
+      joint: [-23, -19],
+      hipWidth: 11,
+      kneeWidth: 9,
+      hoofWidth: 7,
+      reach: 6,
+      lift: 5,
+      hock: 2,
+      plant: [-26, -2.5],
+    },
+    {
+      joint: [-23, -21],
+      hipWidth: 15,
+      kneeWidth: 11,
+      hoofWidth: 9,
+      reach: 6,
+      lift: 5,
+      hock: 2,
+      plant: [-20, 2],
+    },
+    {
+      joint: [17, -23],
+      hipWidth: 13,
+      kneeWidth: 10,
+      hoofWidth: 8,
+      reach: 6,
+      lift: 5,
+      hock: 1,
+      plant: [13, -2.5],
+    },
+    {
+      joint: [21, -23],
+      hipWidth: 16,
+      kneeWidth: 12,
+      hoofWidth: 9.5,
+      reach: 6,
+      lift: 5,
+      hock: 1,
+      plant: [21, 2],
+    },
+  ],
+};
+
+function animalLeg(
+  ctx: CanvasRenderingContext2D,
+  art: LegArt,
+  index: number,
+  form: AnimalForm,
+  coat: Coat,
+  pose: AnimalPose,
+  offset: Point,
+  tilt: number,
+) {
+  const { reach, lift } = pose.legs[index];
+  const [x, y] = art.joint;
+  const sx = x * Math.cos(tilt) - y * Math.sin(tilt) + offset[0];
+  const sy = x * Math.sin(tilt) + y * Math.cos(tilt) + offset[1];
+  const near = index % 2 === 1;
+  const hoofX = art.plant[0] + reach * art.reach * (pose.fleeing ? 1.3 : 1);
+  const hoofY = art.plant[1] - lift * art.lift * (pose.fleeing ? 1.24 : 1);
+  const hockX = sx + (hoofX - sx) * 0.38 + (index < 2 ? -art.hock : art.hock);
+  const hockY = sy + (hoofY - sy) * 0.6 - lift * 1.5;
+  const bendX = sx + (hoofX - sx) * 0.16 + (index < 2 ? art.hock * 0.63 : 0);
+  const bendY = sy + (hoofY - sy) * 0.28;
+  const hip = art.hipWidth * 0.5;
+  const knee = art.kneeWidth * 0.5;
+  const hoof = art.hoofWidth * 0.5;
   polygon(
     ctx,
     [
-      [-6.33, -5.25],
-      [-3.76, -8.06],
-      [1.45, -9.15],
-      [5.78, -7.82],
-      [8.67, -4.38],
-      [5.15, -3.23],
-      [2.1, -5.22],
-      [-3.63, -2.27],
+      [sx - hip * 0.87, sy],
+      [bendX - hip * 0.62, bendY],
+      [hockX - knee, hockY],
+      [hoofX - hoof, hoofY],
+      [hoofX + hoof + 1.7, hoofY + 0.7],
+      [hoofX + hoof + 1.7, hoofY - 1.25],
+      [hockX + knee, hockY - 0.7],
+      [bendX + hip * 0.64, bendY - 1],
+      [sx + hip, sy - 2],
     ],
-    '#3f483fba',
+    near ? coat.middle : coat.shade,
   );
-  polygon(
-    ctx,
-    [
-      [1.11, -3.44],
-      [5.71, -2.68],
-      [10.5, -0.45],
-      [15.41, 1.02],
-      [19.65, 0.88],
-      [18.63, 2.5],
-      [10.37, 3.45],
-      [6.52, 6.1],
-      [3.31, 4.9],
-      [2.55, 6.36],
-      [-0.04, 2.97],
-    ],
-    '#d0c7abad',
-  );
-  polygon(
-    ctx,
-    [
-      [0.62, -7.94],
-      [-0.93, -14.34],
-      [1.33, -15],
-      [4.93, -9.43],
-      [7.3, -12.66],
-      [9.35, -11.16],
-      [8.63, -5.9],
-    ],
-    '#454c42',
-  );
-  polygon(
-    ctx,
-    [
-      [1.36, -8.86],
-      [0.54, -13.6],
-      [3.35, -10.36],
-    ],
-    '#a3957b',
-  );
-  if (bite > 0.1) {
-    polygon(
+  if (near) {
+    stroke(
       ctx,
       [
-        [7.93, 3.63],
-        [19.38, 2.5],
-        [16.8, 4 + bite * 4.7],
-        [10.22, 5 + bite * 3.1],
+        [sx - hip * 0.35, sy + 0.9],
+        [bendX - 1, bendY],
+        [hockX + 0.25, hockY],
       ],
-      '#463834',
-    );
-    polygon(
-      ctx,
-      [
-        [14.69, 3.42],
-        [17.12, 3.14],
-        [15.41, 5.7],
-      ],
-      '#e0d4af',
+      coat.sun,
+      1.27,
     );
     stroke(
       ctx,
       [
-        [9.36, 5.1 + bite * 2.78],
-        [16.8, 4 + bite * 4.7],
+        [hockX + knee - 0.45, hockY],
+        [hoofX + hoof - 0.3, hoofY - 1.2],
       ],
-      '#b0ab95',
-      1.05,
+      coat.shade,
+      0.95,
+    );
+  }
+  if (form === 'deer') {
+    stroke(
+      ctx,
+      [
+        [hoofX - 0.9, hoofY - 0.6],
+        [hoofX + 2, hoofY + 0.1],
+      ],
+      coat.outline,
+      1.7,
+    );
+  } else if (form === 'mammoth') {
+    stroke(
+      ctx,
+      [
+        [hoofX + 0.75, hoofY + 0.1],
+        [hoofX + hoof, hoofY + 0.1],
+      ],
+      near ? coat.sun : coat.middle,
+      1.15,
+    );
+  }
+}
+
+function paintAnimalTail(
+  ctx: CanvasRenderingContext2D,
+  form: AnimalForm,
+  coat: Coat,
+  pose: AnimalPose,
+) {
+  if (form === 'deer') {
+    const rise = pose.fleeing ? -12 : -2 - pose.idle * 1.4;
+    ctx.save();
+    ctx.translate(-24, -24);
+    polygon(
+      ctx,
+      [
+        [1, 0],
+        [-7, rise],
+        [-9, rise + 4],
+        [-5, rise + 6],
+        [-2, 4],
+      ],
+      coat.cream,
+    );
+    stroke(
+      ctx,
+      [
+        [0, 0],
+        [-5, rise + 1],
+        [-7, rise + 0.5],
+      ],
+      coat.shade,
+      1.2,
+    );
+    ctx.restore();
+  } else if (form === 'wolf') {
+    const length = pose.moving ? -20 : -15;
+    const droop = pose.mode === 'stalking' ? 6 : pose.moving ? 12 : 18 + pose.idle * 2.8;
+    ctx.save();
+    ctx.translate(-25, -23);
+    polygon(
+      ctx,
+      [
+        [2, -1],
+        [-7, droop * 0.36],
+        [length, droop - 3],
+        [length - 2, droop],
+        [-11, droop + 1],
+        [-5, droop * 0.61],
+        [0, 4],
+      ],
+      coat.shade,
+    );
+    stroke(
+      ctx,
+      [
+        [0, 0.8],
+        [-8, droop * 0.57],
+        [length + 3.5, droop - 0.55],
+      ],
+      coat.sun,
+      1.55,
+    );
+    ctx.restore();
+  } else {
+    const tip = -43 + pose.idle * 1.5;
+    stroke(
+      ctx,
+      [
+        [-33, -24],
+        [-38, -18],
+        [tip, -9],
+      ],
+      coat.middle,
+      2.4,
+    );
+    stroke(
+      ctx,
+      [
+        [tip, -10],
+        [tip - 1, -6],
+      ],
+      coat.shade,
+      3.2,
+    );
+  }
+}
+
+const deerHeadHit = [{ x: 21, y: -20, rx: 14, ry: 11 }];
+const deerAntlerHit = [...deerHeadHit, { x: 6, y: -37, rx: 10, ry: 13 }];
+const wolfHeadHit = [{ x: 13, y: -4, rx: 12, ry: 10 }];
+const mammothHeadHit = [{ x: 22, y: 2, rx: 15, ry: 13 }];
+
+function animalHeadPart(
+  ctx: CanvasRenderingContext2D,
+  form: AnimalForm,
+  coat: Coat,
+  variant: number,
+  appearance: string,
+  pose: AnimalPose,
+  record?: (anchor: Point, turn: number, parts: AnimalHitPart[]) => void,
+) {
+  ctx.save();
+  if (form === 'deer') {
+    const hasAntlers = variant % 3 !== 1;
+    const turn =
+      pose.browse * 1.12 + (pose.fleeing ? 0.43 : pose.alert ? -0.12 : 0) + pose.idle * 0.045;
+    ctx.translate(12, -20);
+    ctx.rotate(turn);
+    record?.([12, -20], turn, hasAntlers ? deerAntlerHit : deerHeadHit);
+    show(
+      ctx,
+      cache(`deer-neck:${appearance}:${hasAntlers}`, [-12, -52, 48, 66], (painter) =>
+        deerHead(painter, coat, hasAntlers ? 3 : 1, hasAntlers),
+      ),
+    );
+  } else if (form === 'wolf') {
+    const y = pose.mode === 'stalking' ? -18 : -24;
+    const turn = pose.mode === 'stalking' ? 0.03 : -pose.attack * 0.16 + pose.idle * 0.04;
+    ctx.translate(15, y);
+    ctx.rotate(turn);
+    record?.([15, y], turn, wolfHeadHit);
+    wolfJaw(ctx, coat, pose.attack);
+    show(
+      ctx,
+      cache(`wolf-mask:${appearance}`, [-14, -26, 42, 38], (painter) => wolfHead(painter, coat)),
     );
   } else {
-    stroke(
+    const turn = 0.04 + pose.browse * 0.17 + pose.idle * 0.037;
+    ctx.translate(27, -38);
+    ctx.rotate(turn);
+    record?.([27, -38], turn, mammothHeadHit);
+    mammothTrunk(ctx, coat, pose.attack * 1.2 + pose.browse * 0.4 + pose.idle * 0.35);
+    show(
       ctx,
-      [
-        [9.61, 3.61],
-        [18.73, 2.8],
-      ],
-      '#50584c',
-      0.91,
+      cache(`mammoth-mask:${appearance}`, [-20, -21, 39, 38], (painter) =>
+        mammothHead(painter, coat),
+      ),
+    );
+    show(
+      ctx,
+      cache('mammoth-tusks', [0, -6, 38, 30], (painter) => mammothTusks(painter)),
     );
   }
-  ellipse(ctx, 20.28, 1.08, 1.54, 1.5, '#27322b', -0.32);
-  stroke(
-    ctx,
-    [
-      [7.24, -3.18],
-      [9.34, -2.31],
-    ],
-    '#28322a',
-    1.23,
-  );
-  ellipse(ctx, 8.48, -2.72, 0.46, 0.39, '#d2ad68');
   ctx.restore();
-}
-
-function mammothDetails(
-  ctx: CanvasRenderingContext2D,
-  time: number,
-  phase: number,
-  moving: boolean,
-  attack: number,
-) {
-  const sway = Math.sin(time * 1.8 + phase) * (moving ? 2.3 : 1.2) - attack * 6;
-  ctx.beginPath();
-  ctx.moveTo(27, -32);
-  ctx.bezierCurveTo(40, -23, 27 + sway, -2 - attack * 9, 37 + sway, -attack * 10);
-  ctx.bezierCurveTo(
-    43 + sway,
-    1 - attack * 10,
-    44 + sway,
-    -7 - attack * 8,
-    41 + sway,
-    -11 - attack * 8,
-  );
-  ctx.strokeStyle = '#6c513c';
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(27, -31);
-  ctx.bezierCurveTo(35, -20, 30 + sway, -1 - attack * 9, 38 + sway, -1 - attack * 10);
-  ctx.strokeStyle = '#a3865a';
-  ctx.lineWidth = 1.4;
-  ctx.stroke();
-  const ear = Math.sin(time * 1.3 + phase) * 0.08;
-  ellipse(ctx, 16, -33, 8 + ear * 9, 12, '#65503b', -0.18 + ear);
-  ellipse(ctx, 14, -35, 5.2 + ear * 6, 8, '#947450', -0.18 + ear);
-  ctx.beginPath();
-  ctx.moveTo(25, -21);
-  ctx.bezierCurveTo(35, -9, 43, -8, 44, -20);
-  ctx.strokeStyle = '#d9cdaa';
-  ctx.lineWidth = 2.6;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(23, -20);
-  ctx.bezierCurveTo(31, -8, 37, -6, 40, -14);
-  ctx.strokeStyle = '#f0e5c6';
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
 }
 
 function drawAnimal(
@@ -1313,134 +1495,100 @@ function drawAnimal(
   variant: number,
   context?: AnimalAnimationContext,
 ) {
-  const dead = entity.hp <= 0;
-  const mammoth = entity.kind === 'mammoth',
-    alpha = entity.kind === 'alpha';
-  const bounds: Bounds = mammoth ? [-52, -64, 104, 82] : [-42, -50, 84, 66];
-  const body = cache(
-    `animal:${entity.kind}:${variant}:${season === 3}:${dead}`,
-    bounds,
-    (context) => animalBody(context, entity.kind, variant, dead, season === 3),
-  );
   const pose = observeAnimalAnimation(entity, time, context);
+  const form = entity.kind === 'deer' ? 'deer' : entity.kind === 'mammoth' ? 'mammoth' : 'wolf';
+  const mammoth = form === 'mammoth';
+  const alpha = entity.kind === 'alpha';
+  const winter = season === 3 ? 1 : 0;
+  const coat =
+    form === 'deer'
+      ? deerCoats[winter]
+      : mammoth
+        ? mammothCoats[winter]
+        : wolfCoats[alpha ? 2 + winter : winter];
+  const appearance = `${alpha ? 'alpha-' : ''}${winter === 1 ? 'winter' : 'mild'}`;
+  const torso = cache(
+    `${form}:torso:${appearance}`,
+    mammoth ? [-41, -62, 86, 60] : [-32, -37, 66, 37],
+    (painter) =>
+      furSculpture(
+        painter,
+        animalTorso[form],
+        coat,
+        mammoth ? 7183 : form === 'wolf' ? 17707 : 302,
+        mammoth ? 5.4 : 2.7,
+      ),
+  );
   ctx.save();
-  ctx.scale(alpha ? 1.25 : 1, alpha ? 1.25 : 1);
-  if (dead) {
-    show(ctx, body);
+  if (alpha) ctx.scale(1.25, 1.25);
+  show(
+    ctx,
+    cache(
+      `animal-contact:${mammoth}`,
+      mammoth ? [-51, -10, 106, 29] : [-37, -8, 78, 23],
+      (painter) => shade(painter, 3, 2.4, mammoth ? 48 : 37, mammoth ? 12 : 8.5, 0.23),
+    ),
+  );
+  ctx.scale(pose.facing, 1);
+  if (pose.dead) {
+    ctx.translate(-1, 9);
+    ctx.scale(0.99, 0.59);
+    ctx.globalAlpha *= 0.88;
+    ctx.rotate(0.07);
+    paintAnimalTail(ctx, form, coat, pose);
+    show(ctx, torso);
+    ctx.translate(-2, 27);
+    ctx.rotate(0.3);
+    animalHeadPart(ctx, form, coat, variant, appearance, pose);
     ctx.restore();
     return;
   }
-  shade(ctx, 4, 3, mammoth ? 44 : 30, mammoth ? 10 : 7, 0.19);
-  ctx.scale(pose.facing, 1);
-  const gait = pose.gait;
-  const isDeer = entity.kind === 'deer';
-  const legColor = mammoth ? '#5d4936' : isDeer ? '#765333' : '#596454';
-  const legs = mammoth ? [-25, -15, 12, 21] : [-15, -9, 8, 13];
-  for (const [index, x] of legs.entries()) {
-    const offset =
-      gait * (index % 2 ? 1 : -1) * (pose.fleeing ? 5.2 : mammoth ? 2.7 : pose.running ? 4.3 : 3.1);
-    const lift = pose.moving
-      ? Math.max(0, index % 2 ? gait : -gait) *
-        (pose.fleeing ? 2.8 : pose.running && !mammoth ? 2 : 1.2)
-      : 0;
-    const hip = mammoth ? -17 : -12,
-      knee = mammoth ? -7 : -5;
-    const color = index % 2 ? legColor : mammoth ? '#85694a' : isDeer ? '#b48e5b' : '#899680';
-    stroke(
-      ctx,
-      [
-        [x, hip],
-        [x + offset * 0.35 + (x < 0 ? -1 : 1), knee],
-        [x + offset, 1 - lift],
-        [x + offset + 2, 1 - lift],
-      ],
-      color,
-      mammoth ? 6 : isDeer ? 1.7 : 2.1,
-    );
-    if (isDeer)
-      stroke(
-        ctx,
-        [
-          [x + offset - 0.5, -lift],
-          [x + offset + 2, 0.5 - lift],
-        ],
-        '#4b4230',
-        1.4,
-      );
-  }
-  const bodyLift = pose.moving
-    ? Math.abs(gait) * (pose.fleeing ? 1.7 : mammoth ? 0.35 : pose.running ? 1.1 : 0.55)
-    : 0;
-  ctx.translate(
-    pose.attack * (mammoth ? 1 : 2) - pose.hurt * 1.5,
-    Math.sin(time * 1.7 + pose.phase) * 0.17 - bodyLift + pose.hurt * 0.55,
+
+  const stalking = pose.mode === 'stalking';
+  const tilt = pose.fleeing ? 0.05 - pose.bodyLift * 0.12 : stalking ? 0.11 : -pose.attack * 0.11;
+  const offset: Point = [
+    pose.attack * (mammoth ? 1.6 : 3.2) - pose.hurt * 1.8,
+    (stalking ? 3.5 : 0) - pose.bodyLift * (mammoth ? 1.5 : 4) + pose.hurt * 0.85,
+  ];
+  const legs = legArtwork[form];
+  for (const index of [0, 2]) animalLeg(ctx, legs[index], index, form, coat, pose, offset, tilt);
+  ctx.save();
+  ctx.translate(...offset);
+  ctx.rotate(tilt);
+  paintAnimalTail(ctx, form, coat, pose);
+  show(ctx, torso);
+  ctx.restore();
+  for (const index of [1, 3]) animalLeg(ctx, legs[index], index, form, coat, pose, offset, tilt);
+  ctx.translate(...offset);
+  ctx.rotate(tilt);
+  const record = context?.recordHitParts;
+  animalHeadPart(
+    ctx,
+    form,
+    coat,
+    variant,
+    appearance,
+    pose,
+    record &&
+      (([anchorX, anchorY], turn, parts) => {
+        const bodyCos = Math.cos(tilt),
+          bodySin = Math.sin(tilt);
+        const x = offset[0] + anchorX * bodyCos - anchorY * bodySin;
+        const y = offset[1] + anchorX * bodySin + anchorY * bodyCos;
+        const cos = Math.cos(tilt + turn),
+          sin = Math.sin(tilt + turn);
+        const scale = alpha ? 1.25 : 1;
+        record(
+          entity.id,
+          parts.map((part) => ({
+            x: (x + part.x * cos - part.y * sin) * pose.facing * scale,
+            y: (y + part.x * sin + part.y * cos) * scale,
+            rx: Math.hypot(part.rx * cos, part.ry * sin) * scale,
+            ry: Math.hypot(part.rx * sin, part.ry * cos) * scale,
+          })),
+        );
+      }),
   );
-  // Tails trail the actual gait; the raised white deer tail makes flight legible.
-  if (mammoth) {
-    stroke(
-      ctx,
-      [
-        [-34, -22],
-        [-41, -13],
-        [-43 + Math.sin(time * 2 + pose.phase), -5],
-      ],
-      '#4f4032',
-      1.5,
-    );
-  } else if (isDeer) {
-    stroke(
-      ctx,
-      [
-        [-21, -17],
-        [-25, pose.fleeing ? -24 : -20],
-        [-24, pose.fleeing ? -19 : -15],
-      ],
-      '#e0d2ad',
-      2.7,
-    );
-  } else {
-    const wag = Math.sin(time * (pose.attacking ? 5 : 2) + pose.phase) * 1.8;
-    stroke(
-      ctx,
-      [
-        [-20, -15],
-        [-28, -12 + wag],
-        [-32, -6 + wag],
-      ],
-      '#687565',
-      4.6,
-    );
-    stroke(
-      ctx,
-      [
-        [-28, -12 + wag],
-        [-32, -6 + wag],
-      ],
-      '#a3a891',
-      1.6,
-    );
-  }
-  show(ctx, body);
-  if (mammoth) mammothDetails(ctx, time, pose.phase, pose.moving, pose.attack);
-  else if (isDeer) {
-    const browse = Math.max(0, Math.sin(time * 0.65 + pose.phase) - 0.25) * 1.1;
-    deerHead(
-      ctx,
-      variant,
-      pose.alert ? (pose.fleeing ? 0.12 : -0.13) : pose.moving ? 0.1 : browse,
-      pose.alert,
-    );
-  } else
-    wolfHead(
-      ctx,
-      season === 3,
-      pose.attacking
-        ? -pose.attack * 0.16
-        : pose.alert
-          ? -0.08
-          : 0.1 + Math.sin(time * 1.3 + pose.phase) * 0.06,
-      pose.attack,
-    );
   ctx.restore();
 }
 
