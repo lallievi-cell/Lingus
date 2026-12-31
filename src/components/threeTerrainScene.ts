@@ -1208,7 +1208,7 @@ export function createThreeTerrainScene(state: GameState) {
 
   const personLoader = new GLTFLoader();
   const peopleReady = Promise.all([
-    personLoader.loadAsync(new URL('art/3d/person-prototype.glb?v=d0edff9', document.baseURI).href),
+    personLoader.loadAsync(new URL('art/3d/person-prototype.glb?v=9427e57', document.baseURI).href),
     personLoader.loadAsync(new URL('art/3d/person-female.glb?v=9771b86', document.baseURI).href).catch(() => null),
     personLoader.loadAsync(new URL('art/3d/person-child.glb?v=48e94e9', document.baseURI).href).catch(() => null),
     personLoader.loadAsync(new URL('art/3d/person-elder.glb?v=39ef429', document.baseURI).href).catch(() => null),
@@ -1226,6 +1226,13 @@ export function createThreeTerrainScene(state: GameState) {
         anchor.rotation.y = index * 2.39996;
         const height = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.96 + (index % 3) * 0.04;
         person.scale.set(height * (unit.sex === 'F' ? 0.94 : 1.03), height, height);
+        const identity = Array.from(unit.id).reduce((value, char) => Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+        const beard = unit.age >= 5 && unit.sex !== 'F' && hash(identity, 1201) > 0.48;
+        const knot = unit.age >= 5 && hash(identity, 1203) > 0.65;
+        person.traverse(object => {
+          if (object.name.startsWith('VariantBeard')) object.visible = beard;
+          if (object.name.startsWith('VariantKnot')) object.visible = knot;
+        });
         const skinColors = [0xa47756, 0x916347, 0xb98a65, 0x79523c];
         const hideColors = [0x765034, 0x8c7049, 0x655a40, 0x95613e];
         person.traverse((object) => {
@@ -1234,9 +1241,9 @@ export function createThreeTerrainScene(state: GameState) {
           const recolor = (source: THREE.Material) => {
             const material = source.clone();
             if (material instanceof THREE.MeshStandardMaterial) {
-              if (source.name === 'Skin') material.color.setHex(skinColors[index % skinColors.length]);
+              if (source.name === 'Skin') material.color.setHex(skinColors[identity % skinColors.length]);
               if (source.name === 'Tanned hide')
-                material.color.setHex(hideColors[index % hideColors.length]);
+                material.color.setHex(hideColors[(identity >>> 8) % hideColors.length]);
               if (source.name === 'Dark hair' && unit.age >= 14) material.color.setHex(0x77736a);
             }
             return material;
