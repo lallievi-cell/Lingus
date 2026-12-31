@@ -425,3 +425,44 @@
 .season-readiness .readiness-explanation[open] > summary::after {
   content: '−';
 }
+
+/* UX1.4c: work diagnostics remain legible inside narrow person panels. */
+.app .individual-card.person-details > .work-status {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 5px;
+  margin-block: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.app .individual-card.person-details > .work-status > p {
+  display: block;
+  margin: 0;
+  font-size: inherit;
+  color: inherit;
+}
+.app:not([data-contrast='high']) .individual-card.person-details > .work-status {
+  background: #faf5e9;
+  border-color: #b6aa90;
+  border-inline-start: 3px solid #628f69;
+  color: #25372e;
+}
+.app:not([data-contrast='high']) .individual-card.person-details > .work-status.status-warning {
+  border-inline-start-color: #a3713d;
+  background: #f3e5cd;
+}
+.app:not([data-contrast='high']) .individual-card.person-details > .work-status.status-danger {
+  border-inline-start-color: #a3492e;
+  background: #f7e7d6;
+}
+.app .individual-card.person-details > .work-status > .text-button {
+  justify-self: start;
+  min-height: 44px;
+  font-size: 12px;
+  margin: 0;
+}
+.app .individual-card.person-details > .work-status > span {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
