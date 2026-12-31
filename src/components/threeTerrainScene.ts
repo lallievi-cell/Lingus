@@ -1211,15 +1211,17 @@ export function createThreeTerrainScene(state: GameState) {
     personLoader.loadAsync(new URL('art/3d/person-prototype.glb?v=d0edff9', document.baseURI).href),
     personLoader.loadAsync(new URL('art/3d/person-female.glb?v=9771b86', document.baseURI).href).catch(() => null),
     personLoader.loadAsync(new URL('art/3d/person-child.glb?v=48e94e9', document.baseURI).href).catch(() => null),
-  ]).then(([{ scene: model }, female, child]) => {
+    personLoader.loadAsync(new URL('art/3d/person-elder.glb?v=39ef429', document.baseURI).href).catch(() => null),
+  ]).then(([{ scene: model }, female, child, elder]) => {
       if (disposed || people.length === 0) {
         disposeModel(model);
         if (female) disposeModel(female.scene);
         if (child) disposeModel(child.scene);
+        if (elder) disposeModel(elder.scene);
         return;
       }
       people.forEach(({ anchor, fallback, unit }, index) => {
-        const person = (unit.age < 5 && child ? child.scene : unit.sex === 'F' && female ? female.scene : model).clone(true);
+        const person = (unit.age < 5 && child ? child.scene : unit.age >= 14 && elder && unit.sex !== 'F' ? elder.scene : unit.sex === 'F' && female ? female.scene : model).clone(true);
         person.rotation.y = 0;
         anchor.rotation.y = index * 2.39996;
         const height = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.96 + (index % 3) * 0.04;
