@@ -83,6 +83,7 @@ export function createThreeTerrainScene(state: GameState) {
   const meadow = new THREE.Color(0x8c9a61);
   const earth = new THREE.Color(0xa58b64);
   const tint = new THREE.Color();
+  const groundMeshes: THREE.Mesh[] = [];
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
@@ -125,6 +126,7 @@ export function createThreeTerrainScene(state: GameState) {
     mesh.position.set(sector.center.x, 0, sector.center.z);
     mesh.scale.set(sector.size, 1, sector.size);
     mesh.receiveShadow = true;
+    groundMeshes.push(mesh);
     scene.add(mesh);
   }
 
@@ -155,6 +157,7 @@ export function createThreeTerrainScene(state: GameState) {
   const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x45613c, roughness: 1 });
   const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x969184, roughness: 1 });
   const trees: { anchor: THREE.Group; fallback: THREE.Group }[] = [];
+  const resourceMeshes = new Map<string, THREE.Object3D>();
   for (const entity of state.entities) {
     if (!isWorldPointRevealed(state, entity.x, entity.y)) continue;
     if (entity.kind === 'tree' && entity.amount > 0) {
@@ -172,11 +175,13 @@ export function createThreeTerrainScene(state: GameState) {
       anchor.add(fallback);
       scene.add(anchor);
       trees.push({ anchor, fallback });
+      resourceMeshes.set(entity.id, anchor);
     } else if (entity.kind === 'stone' || entity.kind === 'ore') {
       const rock = new THREE.Mesh(rockGeometry, rockMaterial);
       rock.position.set(entity.x, groundHeight(entity.x, entity.y) + 0.65, entity.y);
       rock.scale.set(1.4, 0.7, 1);
       scene.add(rock);
+      resourceMeshes.set(entity.id, rock);
     }
   }
 
@@ -372,9 +377,33 @@ export function createThreeTerrainScene(state: GameState) {
           object = object.parent;
         }
       }
+      const resources = Array.from(resourceMeshes.entries()).filter(([id]) => {
+        const entity = next.entities.find((entry) => entry.id === id);
+        return entity && entity.amount > 0 && isWorldPointRevealed(next, entity.x, entity.y);
+      });
+      const resourceHits = ray.intersectObjects(resources.map(([, mesh]) => mesh), true);
+      for (const hit of resourceHits) {
+        let object: THREE.Object3D | null = hit.object;
+        while (object) {
+          const resource = resources.find(([, mesh]) => mesh === object);
+          if (resource) {
+            const entity = next.entities.find((entry) => entry.id === resource[0]);
+            if (entity) return { type: 'entity', id: entity.id, x: entity.x, y: entity.y };
+          }
+          object = object.parent;
+        }
+      }
+      const ground = ray.intersectObjects(groundMeshes, false)[0];
+      if (ground && isWorldPointRevealed(next, ground.point.x, ground.point.z))
+        return { type: 'point', x: ground.point.x, y: ground.point.z };
       return null;
     },
     updateUnits(next: GameState) {
+      const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
+      for (const [id, mesh] of resourceMeshes) {
+        const entity = entities.get(id);
+        mesh.visible = !!entity && entity.amount > 0 && isWorldPointRevealed(next, entity.x, entity.y);
+      }
       const byId = new Map(next.units.map((unit) => [unit.id, unit]));
       for (const { anchor, unit } of people) {
         const current = byId.get(unit.id);
