@@ -497,6 +497,50 @@ export function createThreeTerrainScene(state: GameState) {
   snow.frustumCulled = false;
   snow.visible = false;
   scene.add(snow);
+  const fireGroup = new THREE.Group();
+  scene.add(fireGroup);
+  const fireStoneGeometry = new THREE.IcosahedronGeometry(0.18, 1);
+  const fireStoneMaterial = new THREE.MeshStandardMaterial({ color: 0x777167, roughness: 1 });
+  const flameGeometry = new THREE.ConeGeometry(0.23, 0.65, 8);
+  const flameMaterial = new THREE.MeshBasicMaterial({ color: 0xff9b38, transparent: true, opacity: 0.86 });
+  const emberMaterial = new THREE.MeshBasicMaterial({ color: 0xffe6a1 });
+  const fires = new Map<string, { root: THREE.Group; flame: THREE.Mesh; light: THREE.PointLight }>();
+  const updateFires = (next: GameState) => {
+    const visible = next.buildings.filter((building) => building.kind === 'campfire' &&
+      building.hp > 0 && building.completed !== false && isWorldPointRevealed(next, building.x, building.y));
+    for (const building of visible) {
+      let fire = fires.get(building.id);
+      if (!fire) {
+        const root = new THREE.Group();
+        root.position.set(building.x, groundHeight(building.x, building.y), building.y);
+        for (let i = 0; i < 9; i++) {
+          const stone = new THREE.Mesh(fireStoneGeometry, fireStoneMaterial);
+          const angle = i * Math.PI * 2 / 9;
+          stone.position.set(Math.cos(angle) * 0.65, 0.12, Math.sin(angle) * 0.65);
+          root.add(stone);
+        }
+        const flame = new THREE.Mesh(flameGeometry, flameMaterial);
+        flame.position.y = 0.38;
+        const core = new THREE.Mesh(flameGeometry, emberMaterial);
+        core.scale.set(0.55, 0.65, 0.55);
+        core.position.y = -0.08;
+        flame.add(core);
+        root.add(flame);
+        const light = new THREE.PointLight(0xff9c46, 8, 12, 2);
+        light.position.y = 0.8;
+        root.add(light);
+        fireGroup.add(root);
+        fire = { root, flame, light };
+        fires.set(building.id, fire);
+      }
+      fire.root.visible = true;
+      fire.flame.visible = building.active;
+      fire.light.visible = building.active;
+    }
+    const ids = new Set(visible.map((building) => building.id));
+    for (const [id, fire] of fires) if (!ids.has(id)) fire.root.visible = false;
+  };
+  updateFires(state);
   let weatherTime = 0;
   let windTime = 0;
   let windStrength = 0.18;
@@ -516,6 +560,13 @@ export function createThreeTerrainScene(state: GameState) {
   grassMaterial.needsUpdate = true;
   const animateWeather = (dt: number) => {
     windTime += Math.min(dt, 0.1);
+    for (const fire of fires.values()) {
+      if (!fire.root.visible || !fire.flame.visible) continue;
+      const flicker = Math.sin(windTime * 13) * 0.12 + Math.sin(windTime * 21) * 0.08;
+      fire.flame.scale.set(1 - flicker * 0.4, 1 + flicker, 1 - flicker * 0.4);
+      fire.flame.rotation.z = Math.sin(windTime * 5) * 0.08;
+      fire.light.intensity = 8 + flicker * 9;
+    }
     windUniform.value = windTime;
     waterTime.value = windTime;
     waterWind.value = windStrength;
@@ -525,7 +576,7 @@ export function createThreeTerrainScene(state: GameState) {
       anchor.rotation.z = Math.sin(windTime * 1.2 + i * 1.7) * windStrength * 0.015;
       anchor.rotation.x = Math.cos(windTime * 0.9 + i * 1.3) * windStrength * 0.009;
     }
-    if (!rain.visible && !snow.visible) return grass.visible || trees.length > 0 || waterMaterials.length > 0;
+    if (!rain.visible && !snow.visible) return grass.visible || trees.length > 0 || waterMaterials.length > 0 || fires.size > 0;
     weatherTime += Math.min(dt, 0.1);
     const centerX = terrain.home.x;
     const centerZ = terrain.home.z;
@@ -767,6 +818,7 @@ export function createThreeTerrainScene(state: GameState) {
     },
     updateUnits(next: GameState) {
       updateEnvironment(next);
+      updateFires(next);
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
       for (const [id, mesh] of resourceMeshes) {
         const entity = entities.get(id);
@@ -844,6 +896,11 @@ export function createThreeTerrainScene(state: GameState) {
       rainMaterial.dispose();
       snowGeometry.dispose();
       snowMaterial.dispose();
+      fireStoneGeometry.dispose();
+      fireStoneMaterial.dispose();
+      flameGeometry.dispose();
+      flameMaterial.dispose();
+      emberMaterial.dispose();
       shoreGeometry.dispose();
       shoreMaterial.dispose();
       bundleGeometry.dispose();
