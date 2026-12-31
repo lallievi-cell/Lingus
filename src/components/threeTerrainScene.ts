@@ -1206,15 +1206,18 @@ export function createThreeTerrainScene(state: GameState) {
       // Retain procedural trees when the optional model cannot load.
     });
 
-  const peopleReady = new GLTFLoader()
-    .loadAsync(new URL('art/3d/person-prototype.glb?v=d0edff9', document.baseURI).href)
-    .then(({ scene: model }) => {
+  const personLoader = new GLTFLoader();
+  const peopleReady = Promise.all([
+    personLoader.loadAsync(new URL('art/3d/person-prototype.glb?v=d0edff9', document.baseURI).href),
+    personLoader.loadAsync(new URL('art/3d/person-female.glb?v=9771b86', document.baseURI).href).catch(() => null),
+  ]).then(([{ scene: model }, female]) => {
       if (disposed || people.length === 0) {
         disposeModel(model);
+        if (female) disposeModel(female.scene);
         return;
       }
       people.forEach(({ anchor, fallback, unit }, index) => {
-        const person = model.clone(true);
+        const person = (unit.sex === 'F' && female ? female.scene : model).clone(true);
         person.rotation.y = 0;
         anchor.rotation.y = index * 2.39996;
         const height = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.96 + (index % 3) * 0.04;
