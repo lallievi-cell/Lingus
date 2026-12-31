@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const models = [
+  ['Uomo adulto', 'person-prototype.glb'],
+  ['Donna adulta', 'person-female.glb'],
+  ['Bambino', 'person-child.glb'],
+  ['Uomo anziano', 'person-elder.glb'],
+  ['Donna anziana', 'person-elder-female.glb'],
+] as const;
+
+export default function CharacterStudio() {
+  const host = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState(0);
+  const [action, setAction] = useState('idle');
+  const [status, setStatus] = useState('Caricamento…');
+  const [triangles, setTriangles] = useState(0);
+  const actionRef = useRef(action);
+  useEffect(() => { actionRef.current = action; }, [action]);
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    let renderer: THREE.WebGLRenderer;
+    try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
+    catch { setStatus('WebGL non disponibile'); return; }
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.shadowMap.enabled = true;
+    element.appendChild(renderer.domElement);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x26352f);
+    scene.add(new THREE.HemisphereLight(0xffeed9, 0x667d86, 2));
+    const key = new THREE.DirectionalLight(0xffe1b5, 3);
+    key.position.set(3, 5, 4); key.castShadow = true; scene.add(key);
+    const rim = new THREE.DirectionalLight(0xb6d5ff, 1.5);
+    rim.position.set(-3, 3, -4); scene.add(rim);
+    const floor = new THREE.Mesh(new THREE.CircleGeometry(5, 64), new THREE.MeshStandardMaterial({ color: 0x48564b, roughness: 1 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 40);
+    camera.position.set(2.6, 1.7, 4.1);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 0.95, 0); controls.enableDamping = true; controls.enablePan = false;
+    controls.minDistance = 1.2; controls.maxDistance = 7; controls.update();
+    let disposed = false;
+    let model: THREE.Group | null = null;
+    const release = (root: THREE.Object3D) => root.traverse(obj => {
+      if (obj instanceof THREE.Mesh) {
+        obj.geometry.dispose();
+        (Array.isArray(obj.material) ? obj.material : [obj.material]).forEach(m => m.dispose());
+      }
+    });
+    setStatus('Caricamento…');
+    new GLTFLoader().loadAsync(new URL('art/3d/' + models[selected][1] + '?v=188b0de', document.baseURI).href).then(gltf => {
+      if (disposed) { release(gltf.scene); return; }
+      model = gltf.scene;
+      let count = 0;
+      model.traverse(obj => {
+        if (obj instanceof THREE.Mesh) {
+          obj.castShadow = true;
+          count += (obj.geometry.index?.count ?? obj.geometry.getAttribute('position').count) / 3;
+        }
+      });
+      scene.add(model); setTriangles(Math.round(count)); setStatus('');
+    }).catch(() => { if (!disposed) setStatus('Asset non disponibile'); });
+    const resize = () => {
+      const w = Math.max(1, element.clientWidth), h = Math.max(1, element.clientHeight);
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+    };
+    const observer = new ResizeObserver(resize); observer.observe(element); resize();
+    let frame = 0;
+    const animate = (now: number) => {
+      const t = now / 1000;
+      if (model) for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
+        const swing = actionRef.current === 'walk' ? Math.sin(t * 9) * sign : 0;
+        const work = actionRef.current === 'work' ? Math.sin(t * 5 + sign) : 0;
+        for (const [joint, angle] of [['Hip', swing * .32], ['Knee', Math.max(0, -swing) * .4], ['Shoulder', -swing * .24 + work * .35], ['Elbow', actionRef.current === 'work' ? -.55 + work * .2 : -.05]] as const) {
+          const pivot = model.getObjectByName(joint + '_' + side);
+          if (pivot) pivot.rotation.x = angle;
+        }
+      }
+      controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(animate);
+    };
+    frame = requestAnimationFrame(animate);
+    return () => { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); release(scene); renderer.dispose(); renderer.domElement.remove(); };
+  }, [selected]);
+  return <main style={{height:'100dvh',display:'flex',flexDirection:'column',background:'#17241e',color:'#eee7d8',padding:12,boxSizing:'border-box'}}>
+    <header style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
+      <strong>LINGUS · Character Studio</strong>
+      <select aria-label="Personaggio" value={selected} onChange={e=>setSelected(Number(e.target.value))}>{models.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>
+      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option></select>
+      <span>{status || triangles.toLocaleString() + ' triangoli'}</span>
+    </header>
+    <div ref={host} style={{flex:1,minHeight:0,overflow:'hidden',touchAction:'none'}}/>
+  </main>;
+}
