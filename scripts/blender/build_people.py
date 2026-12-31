@@ -324,5 +324,48 @@ bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-elder-female.blend").res
 bpy.ops.export_scene.gltf(filepath=str((out / "person-elder-female.glb").resolve()), export_format="GLB")
 
 # Separate rig inspection artifact, not yet used by live animation.
+bpy.ops.wm.open_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
 rig = build_experimental_rig()
+# Fuse each limb independently, avoiding accidental welding across the torso.
+for side in ("L", "R"):
+    for upper, lower in (("Hip", "Knee"), ("Shoulder", "Elbow")):
+        upper_pivot = bpy.data.objects.get(upper + "_" + side)
+        lower_pivot = bpy.data.objects.get(lower + "_" + side)
+        parts = [obj for obj in bpy.context.scene.objects
+                 if obj.type == "MESH" and obj.parent in (upper_pivot, lower_pivot)
+                 and obj.data.materials and obj.data.materials[0].name == "Skin"]
+        if not parts:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in parts:
+            world = obj.matrix_world.copy()
+            obj.parent = None
+            obj.matrix_world = world
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+        bpy.ops.object.join()
+        mesh = bpy.context.object
+        mesh.name = "Continuous_" + upper + "_" + side
+        remesh = mesh.modifiers.new("Fuse limb", "REMESH")
+        remesh.mode = "VOXEL"
+        remesh.voxel_size = 0.012
+        bpy.ops.object.modifier_apply(modifier=remesh.name)
+        smooth = mesh.modifiers.new("Smooth anatomy", "SMOOTH")
+        smooth.factor = 0.5
+        smooth.iterations = 3
+        bpy.ops.object.modifier_apply(modifier=smooth.name)
+        for face in mesh.data.polygons:
+            face.use_smooth = True
+        upper_group = mesh.vertex_groups.new(name=upper + "_" + side)
+        lower_group = mesh.vertex_groups.new(name=lower + "_" + side)
+        joint_z = 0.47 if lower == "Knee" else 1.07
+        for vertex in mesh.data.vertices:
+            t = max(0.0, min(1.0, (vertex.co.z - joint_z + 0.085) / 0.17))
+            t = t * t * (3 - 2 * t)
+            upper_group.add([vertex.index], t, "REPLACE")
+            lower_group.add([vertex.index], 1 - t, "REPLACE")
+        modifier = mesh.modifiers.new("Skeletal deformation", "ARMATURE")
+        modifier.object = rig
+        modifier.use_deform_preserve_volume = True
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-rig-study.blend").resolve()))
