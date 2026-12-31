@@ -114,16 +114,35 @@ for tier in range(7):
         angle = i * math.tau / 5 + tier * 0.63
         end = (math.cos(angle) * radius, math.sin(angle) * radius, z - 0.25)
         branch((0, 0, z), end, 0.075 * (1 - tier / 9), 0.012)
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1,
-            location=(end[0] * 0.65, end[1] * 0.65, z + 0.12))
-        obj = bpy.context.object
-        obj.name = "Evergreen needle cluster"
-        obj.scale = (radius * 0.62, radius * 0.34, 0.38 + radius * 0.14)
-        obj.rotation_euler.z = angle
-        for vertex in obj.data.vertices:
-            vertex.co *= random.uniform(0.82, 1.15)
-        obj.data.materials.append(leaves[(tier + i) % len(leaves)])
-        for face in obj.data.polygons:
-            face.use_smooth = True
+        # Layered needle sprays along the branch, with a drooping outer silhouette.
+        verts, faces, indices = [], [], []
+        direction = Vector((math.cos(angle), math.sin(angle), 0))
+        across = Vector((-math.sin(angle), math.cos(angle), 0))
+        for spray in range(72):
+            t = random.uniform(0.18, 1.05)
+            spread = math.sin(t * math.pi) * radius * 0.28
+            center = direction * (radius * t) + across * random.uniform(-spread, spread)
+            center.z = z + random.uniform(-0.15, 0.25) - t * 0.25
+            az = angle + random.uniform(-1.2, 1.2)
+            axis = Vector((math.cos(az), math.sin(az), random.uniform(-0.4, 0.4))).normalized()
+            side = axis.cross(Vector((0, 0, 1))).normalized()
+            length = random.uniform(0.12, 0.28) * (0.7 + radius * 0.25)
+            width = length * random.uniform(0.2, 0.42)
+            k = len(verts)
+            verts.extend([center - axis * length, center + side * width,
+                          center + axis * length, center - side * width,
+                          center + Vector((0, 0, width * 0.65))])
+            faces.extend([(k, k+1, k+4), (k+1, k+2, k+4),
+                          (k+2, k+3, k+4), (k+3, k, k+4)])
+            indices.extend([random.randrange(3)] * 4)
+        mesh = bpy.data.meshes.new("Evergreen needle sprays")
+        mesh.from_pydata(verts, [], faces)
+        mesh.update()
+        obj = bpy.data.objects.new("Canopy evergreen needles", mesh)
+        bpy.context.collection.objects.link(obj)
+        for mat in leaves:
+            mesh.materials.append(mat)
+        for face, index in zip(mesh.polygons, indices):
+            face.material_index = index
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "tree-conifer.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "tree-conifer.glb").resolve()), export_format="GLB")
