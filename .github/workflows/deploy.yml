@@ -49,10 +49,13 @@ jobs:
       - name: Install Blender for prototype asset generation
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
 
       - name: Generate nature assets
-        run: blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_nature.py
+        run: |
+          blender --background --factory-startup --python-exit-code 1 --python-expr 'import numpy; print(numpy.__version__)'
+          blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_nature.py
+          test -s public/art/3d/tree-prototype.glb
 
       - name: Retain editable Blender sources
         uses: actions/upload-artifact@v4
