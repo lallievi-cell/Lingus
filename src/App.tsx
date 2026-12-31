@@ -257,6 +257,7 @@ function App() {
   const [dogmaTarget, setDogmaTarget] = useState('C_01');
   const [dogmaVector, setDogmaVector] = useState('M_01');
   const [toast, setToast] = useState('');
+  const [discoveryToastWord, setDiscoveryToastWord] = useState<string | null>(null);
   const [contextualNotices, setContextualNotices] = useState<string[]>([]);
   const contextualSnapshot = useRef({ game, session: mapSession });
   const [newMode, setNewMode] = useState<'guided' | 'classic'>(game.playMode ?? 'guided');
@@ -608,7 +609,10 @@ function App() {
     : (sacredVectors[0] ?? '');
   const dogmaPreview = previewDogma(activeDogmaTarget, activeDogmaVector);
 
-  const notify = useCallback((message: string) => setToast(message), []);
+  const notify = useCallback((message: string, wordId?: string) => {
+    setDiscoveryToastWord(wordId ?? null);
+    setToast(message);
+  }, []);
   const closePanel = useCallback(() => {
     setSelectedTeachingWord(undefined);
     setPanel(null);
@@ -1124,6 +1128,7 @@ function App() {
     if (success)
       notify(
         `Una nuova parola: ${WORDS[currentSpark.wordId].label}. Il mondo è un po’ più grande.`,
+        currentSpark.wordId,
       );
     else notify('L’intuizione si è affievolita. Osserva ancora e riprova dopo 15 secondi.');
   }
@@ -1136,6 +1141,7 @@ function App() {
       closePanel();
       notify(
         `La tribù ritrova «${WORDS[currentSpark.wordId].label}» nell’esperienza appena vissuta.`,
+        currentSpark.wordId,
       );
     }
   }
@@ -2426,8 +2432,14 @@ function App() {
           </nav>
         </aside>
         {toast && (
-          <div className="toast" role="status">
-            <Sparkles size={16} aria-hidden="true" />
+          <div className={`toast${discoveryToastWord ? ' discovery-toast' : ''}`} role="status">
+            {discoveryToastWord && hasWord(game, discoveryToastWord) ? (
+              <span className="discovery-toast-glyph" aria-hidden="true">
+                <Glyph id={discoveryToastWord} />
+              </span>
+            ) : (
+              <Sparkles size={16} aria-hidden="true" />
+            )}
             <span>{toast}</span>
             <button
               className="icon-button small"

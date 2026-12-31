@@ -106,3 +106,22 @@
 .app .spark-modal .discovery-puzzle > .primary-button {
   min-height: 44px;
 }
+
+/* UX1.5a.3: celebrate only confirmed discovery or recall. */
+.app:not([data-contrast='high']) .toast.discovery-toast {
+  background: #1c3028;
+  color: #fff4df;
+  border-color: #e7bd7d;
+}
+.app .discovery-toast-glyph {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  color: #e7bd7d;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .discovery-toast-glyph {
+    animation: discovery-emblem-arrival 480ms ease-out both;
+  }
+}
