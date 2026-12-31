@@ -2965,6 +2965,10 @@ function App() {
           <div className="opening-layout">
             <div className="opening-story">
               <div className="opening-cover">
+                <div className="opening-brand">
+                  <BrandMark size={34} />
+                  <span>LINGUS</span>
+                </div>
                 <h2>Le prime parole</h2>
                 <p>
                   Guida sette persone nella valle. Impara parole dalle loro esperienze e usale per

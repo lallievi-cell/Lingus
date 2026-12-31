@@ -499,3 +499,31 @@
     font-size: 10px;
   }
 }
+
+/* UX1.1: a distinct title lockup without changing the setup flow. */
+.opening-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f5d69c;
+  margin-bottom: auto;
+  padding-bottom: 12px;
+}
+.opening-brand span {
+  font: 400 28px / 1 var(--serif);
+  letter-spacing: 0.18em;
+  text-shadow: 0 2px 8px #101e18;
+}
+@media (max-width: 740px) {
+  .opening-brand {
+    gap: 7px;
+    padding-bottom: 4px;
+  }
+  .opening-brand svg {
+    width: 24px;
+    height: 24px;
+  }
+  .opening-brand span {
+    font-size: 20px;
+  }
+}
