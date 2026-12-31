@@ -197,6 +197,52 @@ export function createThreeTerrainScene(state: GameState) {
     scene.add(mesh);
   }
 
+  // Narrow visual shoreline strips, only between already revealed land and water.
+  const shorePositions: number[] = [];
+  const shoreColors: number[] = [];
+  const shoreSand = new THREE.Color(0xc8b48c);
+  const shoreFoam = new THREE.Color(0xc0d6d4);
+  const isWater = (biome: string | null) => biome === 'river' || biome === 'sea';
+  const shorePoint = (x: number, z: number, color: THREE.Color) => {
+    shorePositions.push(x, groundHeight(x, z) + 0.045, z);
+    shoreColors.push(color.r, color.g, color.b);
+  };
+  for (const sector of terrain.sectors) {
+    if (!isWater(sector.biome)) continue;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const neighbor = terrain.sectors.find((tile) =>
+        Math.abs(tile.center.x - sector.center.x - dx * sector.size) < 0.01 &&
+        Math.abs(tile.center.z - sector.center.z - dz * sector.size) < 0.01);
+      if (!neighbor || neighbor.biome === null || isWater(neighbor.biome)) continue;
+      for (let i = 0; i < 32; i++) {
+        const along = (i / 32 - 0.5) * sector.size;
+        const nextAlong = ((i + 1) / 32 - 0.5) * sector.size;
+        const edgeX = sector.center.x + dx * sector.size / 2;
+        const edgeZ = sector.center.z + dz * sector.size / 2;
+        const aX = edgeX - dz * along;
+        const aZ = edgeZ + dx * along;
+        const bX = edgeX - dz * nextAlong;
+        const bZ = edgeZ + dx * nextAlong;
+        const widthA = 0.35 + noise(aX * 0.2, aZ * 0.2) * 0.85;
+        const widthB = 0.35 + noise(bX * 0.2, bZ * 0.2) * 0.85;
+        shorePoint(aX - dx * widthA, aZ - dz * widthA, shoreFoam);
+        shorePoint(bX - dx * widthB, bZ - dz * widthB, shoreFoam);
+        shorePoint(aX + dx * widthA, aZ + dz * widthA, shoreSand);
+        shorePoint(bX - dx * widthB, bZ - dz * widthB, shoreFoam);
+        shorePoint(bX + dx * widthB, bZ + dz * widthB, shoreSand);
+        shorePoint(aX + dx * widthA, aZ + dz * widthA, shoreSand);
+      }
+    }
+  }
+  const shoreGeometry = new THREE.BufferGeometry();
+  shoreGeometry.setAttribute('position', new THREE.Float32BufferAttribute(shorePositions, 3));
+  shoreGeometry.setAttribute('color', new THREE.Float32BufferAttribute(shoreColors, 3));
+  shoreGeometry.computeVertexNormals();
+  const shoreMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide, transparent: true, opacity: 0.75, depthWrite: false });
+  const shoreline = new THREE.Mesh(shoreGeometry, shoreMaterial);
+  shoreline.receiveShadow = true;
+  scene.add(shoreline);
+
   // Temporary silhouettes use real entity positions, not invented scenery.
   const markers = new THREE.Group();
   const people: { anchor: THREE.Group; fallback: THREE.Mesh; unit: GameState['units'][number] }[] = [];
@@ -798,6 +844,8 @@ export function createThreeTerrainScene(state: GameState) {
       rainMaterial.dispose();
       snowGeometry.dispose();
       snowMaterial.dispose();
+      shoreGeometry.dispose();
+      shoreMaterial.dispose();
       bundleGeometry.dispose();
       bundleMaterial.dispose();
       selectionGeometry.dispose();
