@@ -60,8 +60,13 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       renderer.render(terrain.scene, terrain.camera);
     };
     let frame = 0;
+    let previousFrame = performance.now();
     const animate = () => {
+      const now = performance.now();
+      const changed = terrain.animateUnits((now - previousFrame) / 1000);
+      previousFrame = now;
       controls.update();
+      if (changed) renderer.render(terrain.scene, terrain.camera);
       frame = window.requestAnimationFrame(animate);
     };
     const draw = () => renderer.render(terrain.scene, terrain.camera);

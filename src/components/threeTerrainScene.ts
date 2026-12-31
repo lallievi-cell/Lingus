@@ -300,6 +300,7 @@ export function createThreeTerrainScene(state: GameState) {
   scene.add(selection);
   const orderMarks = new THREE.Group();
   scene.add(orderMarks);
+  const destinations = new Map<string, THREE.Vector3>();
   let disposed = false;
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
@@ -340,7 +341,8 @@ export function createThreeTerrainScene(state: GameState) {
       }
       people.forEach(({ anchor, fallback, unit }, index) => {
         const person = model.clone(true);
-        person.rotation.y = index * 2.39996;
+        person.rotation.y = 0;
+        anchor.rotation.y = index * 2.39996;
         const height = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.96 + (index % 3) * 0.04;
         person.scale.set(height * (unit.sex === 'F' ? 0.94 : 1.03), height, height);
         const skinColors = [0xa47756, 0x916347, 0xb98a65, 0x79523c];
@@ -447,8 +449,30 @@ export function createThreeTerrainScene(state: GameState) {
         const current = byId.get(unit.id);
         anchor.visible = !!current && isWorldPointRevealed(next, current.x, current.y);
         if (!current || !anchor.visible) continue;
-        anchor.position.set(current.x, groundHeight(current.x, current.y), current.y);
+        const destination = destinations.get(unit.id) ?? new THREE.Vector3();
+        destination.set(current.x, groundHeight(current.x, current.y), current.y);
+        destinations.set(unit.id, destination);
       }
+    },
+    animateUnits(dt: number) {
+      let changed = false;
+      const blend = 1 - Math.exp(-12 * Math.min(dt, 0.1));
+      for (const { anchor, unit } of people) {
+        const destination = destinations.get(unit.id);
+        if (!anchor.visible || !destination) continue;
+        const dx = destination.x - anchor.position.x;
+        const dz = destination.z - anchor.position.z;
+        if (anchor.position.distanceToSquared(destination) < 0.00001) continue;
+        if (Math.hypot(dx, dz) > 0.025) {
+          const angle = Math.atan2(dx, dz);
+          const delta = Math.atan2(Math.sin(angle - anchor.rotation.y), Math.cos(angle - anchor.rotation.y));
+          anchor.rotation.y += delta * blend;
+        }
+        if (anchor.position.distanceToSquared(destination) > 100) anchor.position.copy(destination);
+        else anchor.position.lerp(destination, blend);
+        changed = true;
+      }
+      return changed;
     },
     dispose() {
       disposed = true;
