@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import type { GameState } from '../game/types';
+import { createThreeTerrainScene } from './threeTerrainScene';
+
+export function ThreeTerrainPreview({ state }: { state: GameState }) {
+  const host = useRef<HTMLDivElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const element = host.current;
+    if (!element) return;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    } catch {
+      setUnavailable(true);
+      return;
+    }
+    const terrain = createThreeTerrainScene(state);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.display = 'block';
+    element.appendChild(renderer.domElement);
+
+    const render = () => {
+      const width = Math.max(1, element.clientWidth);
+      const height = Math.max(1, element.clientHeight);
+      renderer.setSize(width, height);
+      terrain.camera.aspect = width / height;
+      terrain.camera.updateProjectionMatrix();
+      renderer.render(terrain.scene, terrain.camera);
+    };
+    const observer = new ResizeObserver(render);
+    observer.observe(element);
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+      setUnavailable(true);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    render();
+
+    return () => {
+      observer.disconnect();
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      terrain.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, [state]);
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <div
+        ref={host}
+        role="img"
+        aria-label="Anteprima tecnica tridimensionale della valle"
+        style={{ width: '100%', height: '100%' }}
+      />
+      {unavailable && <p role="status">Anteprima 3D non disponibile su questo dispositivo.</p>}
+    </div>
+  );
+}
