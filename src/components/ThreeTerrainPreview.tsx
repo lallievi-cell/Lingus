@@ -59,8 +59,13 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
     render();
+    let mounted = true;
+    void terrain.assetsReady.then(() => {
+      if (mounted) render();
+    });
 
     return () => {
+      mounted = false;
       observer.disconnect();
       window.cancelAnimationFrame(frame);
       controls.removeEventListener('change', draw);

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GameState } from '../game/types';
 import { isWorldPointRevealed } from '../game/worldDimensions';
 import { projectTerrain } from './renderer3dProjection';
@@ -107,6 +108,7 @@ export function createThreeTerrainScene(state: GameState) {
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x65523b, roughness: 1 });
   const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x45613c, roughness: 1 });
   const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x969184, roughness: 1 });
+  const trees: { anchor: THREE.Group; fallback: THREE.Group }[] = [];
   for (const entity of state.entities) {
     if (!isWorldPointRevealed(state, entity.x, entity.y)) continue;
     if (entity.kind === 'tree' && entity.amount > 0) {
@@ -115,7 +117,15 @@ export function createThreeTerrainScene(state: GameState) {
       const crown = new THREE.Mesh(crownGeometry, crownMaterial);
       crown.position.set(entity.x, groundHeight(entity.x, entity.y) + 6, entity.y);
       crown.scale.set(1, 1.25, 1);
-      scene.add(trunk, crown);
+      const anchor = new THREE.Group();
+      anchor.position.set(entity.x, groundHeight(entity.x, entity.y), entity.y);
+      trunk.position.set(0, 2.5, 0);
+      crown.position.set(0, 6, 0);
+      const fallback = new THREE.Group();
+      fallback.add(trunk, crown);
+      anchor.add(fallback);
+      scene.add(anchor);
+      trees.push({ anchor, fallback });
     } else if (entity.kind === 'stone' || entity.kind === 'ore') {
       const rock = new THREE.Mesh(rockGeometry, rockMaterial);
       rock.position.set(entity.x, groundHeight(entity.x, entity.y) + 0.65, entity.y);
@@ -184,10 +194,41 @@ export function createThreeTerrainScene(state: GameState) {
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
 
+  let disposed = false;
+  const disposeModel = (root: THREE.Object3D) => {
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      object.geometry.dispose();
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((material: THREE.Material) => material.dispose());
+    });
+  };
+  const assetsReady = new GLTFLoader()
+    .loadAsync(import.meta.env.BASE_URL + 'art/3d/tree-prototype.glb')
+    .then(({ scene: model }) => {
+      if (disposed || trees.length === 0) {
+        disposeModel(model);
+        return;
+      }
+      trees.forEach(({ anchor, fallback }, index) => {
+        const tree = model.clone(true);
+        tree.rotation.y = index * 2.39996;
+        tree.scale.setScalar(0.9 + (index % 5) * 0.06);
+        anchor.remove(fallback);
+        anchor.add(tree);
+      });
+    })
+    .catch(() => {
+      // Retain procedural trees when the optional model cannot load.
+    });
+
   return {
     scene,
     camera,
+    assetsReady,
     dispose() {
+      disposed = true;
+      trees.forEach(({ anchor }) => disposeModel(anchor));
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh && object.geometry !== geometry) object.geometry.dispose();
       });
