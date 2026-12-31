@@ -400,6 +400,9 @@ export function createThreeTerrainScene(state: GameState) {
       material.color.copy(original).multiply(leafTints[foliageSeason]);
     }
   };
+  const stormSky = new THREE.Color(0x697984);
+  const blizzardSky = new THREE.Color(0xc4cdd1);
+  const droughtSky = new THREE.Color(0xc6ad83);
   const updateEnvironment = (next: GameState) => {
     const calendar = getCalendar(next);
     const day = calendar.phase / calendar.dayLength;
@@ -408,15 +411,28 @@ export function createThreeTerrainScene(state: GameState) {
     const twilight = calendar.isNight ? Math.max(0, 1 - (calendar.phase - calendar.dayLength) / (calendar.seasonLength * 0.07)) : 1;
     const sky = skyNight.clone().lerp(skyDay, daylightFactor).lerp(skyDusk, edge * 0.65 * twilight);
     if (calendar.isNight) sky.lerp(skyDusk, twilight * 0.45);
+    const weather = next.disasters;
+    const storm = weather.storm;
+    const blizzard = weather.blizzard;
+    const drought = weather.drought;
+    if (storm) sky.lerp(stormSky, 0.62);
+    if (blizzard) sky.lerp(blizzardSky, 0.68);
+    if (drought) sky.lerp(droughtSky, 0.35);
     (scene.background as THREE.Color).copy(sky);
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(sky);
-      scene.fog.density = calendar.season === 3 ? 0.004 : 0.0025;
+      scene.fog.density = blizzard ? 0.023 : storm ? 0.012 : drought ? 0.006 : calendar.season === 3 ? 0.004 : 0.0025;
     }
     hemisphere.intensity = 0.55 + daylightFactor * 0.8;
     hemisphere.color.copy(moonlight).lerp(daylight, Math.max(daylightFactor, twilight * 0.4));
     sun.intensity = 0.18 + daylightFactor * 1.8 + edge * 0.35;
     sun.color.copy(calendar.isNight ? moonlight : warmLight).lerp(daylight, daylightFactor);
+    if (storm || blizzard) {
+      sun.intensity *= 0.42;
+      hemisphere.intensity *= 0.82;
+      sun.color.lerp(stormSky, 0.35);
+    }
+    if (drought) sun.color.lerp(warmLight, 0.25);
     const azimuth = day * Math.PI;
     sun.position.set(terrain.home.x + Math.cos(azimuth) * 55, 18 + daylightFactor * 55, terrain.home.z - 40);
     if (appliedSeason !== calendar.season) {
