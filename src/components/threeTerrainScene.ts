@@ -528,9 +528,18 @@ export function createThreeTerrainScene(state: GameState) {
   };
   let appliedSeason = -1;
   let foliageSeason = 0;
+  const seasonalCrowns: { mesh: THREE.Mesh; evergreen: boolean; seed: number }[] = [];
+  const evergreenMaterials = new Map<THREE.MeshStandardMaterial, THREE.Color>();
   const applyFoliage = () => {
     for (const [material, original] of leafMaterials) {
       material.color.copy(original).multiply(leafTints[foliageSeason]);
+    }
+    for (const [material, original] of evergreenMaterials) {
+      material.color.copy(original);
+      if (foliageSeason === 3) material.color.lerp(snowColor, 0.32);
+    }
+    for (const { mesh, evergreen, seed } of seasonalCrowns) {
+      mesh.visible = evergreen || (foliageSeason !== 3 && (foliageSeason !== 2 || seed > 0.28));
     }
   };
   const particleCount = 1000;
@@ -797,6 +806,10 @@ export function createThreeTerrainScene(state: GameState) {
             const treeMaterials = Array.isArray(object.material) ? object.material : [object.material];
             for (const material of treeMaterials) {
               if (material instanceof THREE.MeshStandardMaterial) detailTreeMaterial(material);
+              if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name)) {
+                seasonalCrowns.push({ mesh: object, evergreen, seed: hash(index, seasonalCrowns.length + 127) });
+                if (evergreen && !evergreenMaterials.has(material)) evergreenMaterials.set(material, material.color.clone());
+              }
               if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name) && !evergreen && !leafMaterials.has(material)) {
                 leafMaterials.set(material, material.color.clone());
               }
