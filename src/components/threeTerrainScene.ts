@@ -101,6 +101,46 @@ export function createThreeTerrainScene(state: GameState) {
     scene.add(shadow);
   }
 
+  // Decorative grass is deliberately non-interactive and never represents resources.
+  const grassGeometry = new THREE.BufferGeometry();
+  grassGeometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([-0.12, 0, 0, 0.12, 0, 0, 0.06, 0.55, 0], 3),
+  );
+  grassGeometry.computeVertexNormals();
+  const grassMaterial = new THREE.MeshStandardMaterial({
+    color: 0x647b43,
+    side: THREE.DoubleSide,
+    roughness: 1,
+  });
+  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, 1800);
+  const dummy = new THREE.Object3D();
+  let count = 0;
+  let randomSeed = state.mapGeneration?.seed ?? 6842;
+  const random = () => {
+    randomSeed = (Math.imul(randomSeed, 1664525) + 1013904223) >>> 0;
+    return randomSeed / 4294967296;
+  };
+  for (let i = 0; i < 1800; i++) {
+    const x = terrain.home.x + (random() - 0.5) * 96;
+    const z = terrain.home.z + (random() - 0.5) * 96;
+    if (!isWorldPointRevealed(state, x, z)) continue;
+    if (Math.hypot(x - terrain.home.x, z - terrain.home.z) < 9) continue;
+    const sector = terrain.sectors.find(
+      (tile) =>
+        Math.abs(tile.center.x - x) < tile.size / 2 &&
+        Math.abs(tile.center.z - z) < tile.size / 2,
+    );
+    if (sector?.biome !== 'plain' && sector?.biome !== 'forest') continue;
+    dummy.position.set(x, 0.015, z);
+    dummy.rotation.set(0, random() * Math.PI * 2, 0);
+    dummy.scale.setScalar(0.65 + random() * 0.8);
+    dummy.updateMatrix();
+    grass.setMatrixAt(count++, dummy.matrix);
+  }
+  grass.count = count;
+  scene.add(grass);
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, terrain.size * 4);
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
@@ -110,6 +150,9 @@ export function createThreeTerrainScene(state: GameState) {
     camera,
     dispose() {
       geometry.dispose();
+      grass.dispose();
+      grassGeometry.dispose();
+      grassMaterial.dispose();
       shadowGeometry.dispose();
       shadowMaterial.dispose();
       markerGeometry.dispose();
