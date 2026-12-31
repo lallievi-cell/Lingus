@@ -148,3 +148,54 @@
     width: 48px;
   }
 }
+
+/* UX1.4b: individual inspection separates identity, work and knowledge. */
+.app:not([data-contrast='high']) .individual-card.person-details {
+  background: var(--surface-paper);
+  color: var(--surface-ink);
+  border-color: var(--surface-edge);
+  border-radius: 9px;
+  padding: 10px;
+}
+.app:not([data-contrast='high']) .individual-card.person-details > div:first-child {
+  background: var(--hud-surface);
+  color: var(--hud-ink);
+  margin: -10px -10px 8px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 8px 8px 0 0;
+}
+.app .individual-card.person-details .selected-person-name {
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.app .individual-card.person-details > div:first-child > .icon-button {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+}
+.app:not([data-contrast='high']) .individual-card.person-details > div:first-child > .icon-button {
+  color: var(--hud-ink);
+}
+.app .individual-card.person-details .person-more > summary,
+.app .individual-card.person-details > .text-button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.app:not([data-contrast='high']) .individual-card.person-details .person-more {
+  border-top: 1px solid var(--surface-edge);
+}
+.app .individual-card.person-details .person-abilities {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.app:not([data-contrast='high']) .individual-card.person-details .individual-custody {
+  border-inline-start: 3px solid #a3713d;
+  padding-inline-start: 8px;
+}
+.app .individual-card.person-details :is(button, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
