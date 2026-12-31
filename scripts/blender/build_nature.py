@@ -78,5 +78,30 @@ for i in range(9):
         for face in obj.data.polygons:
             face.use_smooth = True
 
+# Export the broadleaf before constructing a separate conifer asset.
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "tree-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "tree-prototype.glb").resolve()), export_format="GLB")
+
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+branch((0, 0, 0), (0.06, 0.02, 6.8), 0.34, 0.035)
+for tier in range(7):
+    z = 1.65 + tier * 0.68
+    radius = 2.0 * (1 - tier / 8)
+    for i in range(5):
+        angle = i * math.tau / 5 + tier * 0.63
+        end = (math.cos(angle) * radius, math.sin(angle) * radius, z - 0.25)
+        branch((0, 0, z), end, 0.075 * (1 - tier / 9), 0.012)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1,
+            location=(end[0] * 0.65, end[1] * 0.65, z + 0.12))
+        obj = bpy.context.object
+        obj.name = "Evergreen needle cluster"
+        obj.scale = (radius * 0.62, radius * 0.34, 0.38 + radius * 0.14)
+        obj.rotation_euler.z = angle
+        for vertex in obj.data.vertices:
+            vertex.co *= random.uniform(0.82, 1.15)
+        obj.data.materials.append(leaves[(tier + i) % len(leaves)])
+        for face in obj.data.polygons:
+            face.use_smooth = True
+bpy.ops.wm.save_as_mainfile(filepath=str((out / "tree-conifer.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out / "tree-conifer.glb").resolve()), export_format="GLB")
