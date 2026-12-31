@@ -17,11 +17,15 @@ import './components/DioramaComposer.css';
 import './components/ValleyJournals.css';
 
 const preview = new URLSearchParams(window.location.search).get('preview') === 'three';
+const characterPreview = new URLSearchParams(window.location.search).get('preview') === 'character';
+const CharacterStudio = React.lazy(() => import('./CharacterStudio'));
 const ThreePreview = React.lazy(() => import('./ThreePreviewEntry'));
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {preview ? (
+    {characterPreview ? (
+      <React.Suspense fallback={<p>Caricamento Character Studio…</p>}><CharacterStudio /></React.Suspense>
+    ) : preview ? (
       <React.Suspense fallback={<p>Caricamento anteprima 3D…</p>}>
         <ThreePreview />
       </React.Suspense>
