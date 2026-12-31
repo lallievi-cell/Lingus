@@ -8,26 +8,26 @@ Version 0.11.3. Read ART-DIRECTION.md, GRAPHICS.md, ANIMATION.md, MOBILE-SCREEN-
 
 ## Work packages
 
-| ID | Scope | Acceptance |
-| --- | --- | --- |
-| V0.1 | Capture baseline: start, new game, early map, composer, spark, tribe, teaching, atlas, laws, diplomacy, late city; portrait and landscape | Reproducible screenshots, interaction traces, frame timing, source commit; prepared states labelled |
-| V0.2 | Art direction and visual design system | Palette, typography, icon grammar, material studies, character silhouettes, seasonal and era references; no copied competitor assets |
-| UX1.1 | Main menu, logo, new game, save selection | Clear primary action, coherent game identity, accessible touch targets, no clipped controls |
-| UX1.2 | HUD and camera controls | World-first layout; no root scrolling; readable alerts; map selection and pinch remain available |
-| UX1.3 | Language composer | Two to six slots, contextual suggestions, explicit target and Pronuncia; no accidental orders or costs; measure map area |
-| UX1.4 | Tribe, person, work and inventory | Clear priorities and actionable blockers; progressive disclosure; preserve unknown concepts |
-| UX1.5 | Spark, lexicon, teaching, dogma | Distinct discovery ceremony, accessible controls, clear cause/effect, no hidden rule changes |
-| UX1.6 | Atlas, cities, diplomacy, laws and victory | Consistent advanced-era UI, test six-slot orders and all late panels |
-| G1.1 | Terrain, water, vegetation and lighting | Four biomes and seasons, day/night, stable seed, readable terrain and selectable resources |
-| G1.2 | Character and fauna asset studies | Distinct age, silhouettes, clothing and species; consistent scale and ground anchors |
-| G1.3 | Buildings, camp and settlement evolution | All existing building kinds and states, visible stock and work, no collision changes |
-| G1.4 | Renderer decision spike | Compare improved Canvas against isolated 3D prototype using same state; no production migration until measured |
-| G1.5 | Regional world, coast, cities and routes | Preserve geography, fog, targets, travel and strategic readability |
-| A1.1 | Locomotion and idle | Smooth starts/stops, no foot sliding where feasible, pause and speed correctness |
-| A1.2 | Work, carry, construction and teaching | Pose follows actual task phase, grip and target; no false resource delivery |
-| A1.3 | Wildlife, combat and reactions | Event-driven attacks and damage; no phantom hits; carcasses remain still |
-| A1.4 | Environmental and UI animation | Wind, water, fire, weather, transitions and discovery feedback; reduced motion |
-| Q1.1 | Integrated visual and interaction regression | Desktop and mobile screenshots, performance, long-session memory, save roundtrip and real orders |
+| ID    | Scope                                                                                                                                     | Acceptance                                                                                                                           |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| V0.1  | Capture baseline: start, new game, early map, composer, spark, tribe, teaching, atlas, laws, diplomacy, late city; portrait and landscape | Reproducible screenshots, interaction traces, frame timing, source commit; prepared states labelled                                  |
+| V0.2  | Art direction and visual design system                                                                                                    | Palette, typography, icon grammar, material studies, character silhouettes, seasonal and era references; no copied competitor assets |
+| UX1.1 | Main menu, logo, new game, save selection                                                                                                 | Clear primary action, coherent game identity, accessible touch targets, no clipped controls                                          |
+| UX1.2 | HUD and camera controls                                                                                                                   | World-first layout; no root scrolling; readable alerts; map selection and pinch remain available                                     |
+| UX1.3 | Language composer                                                                                                                         | Two to six slots, contextual suggestions, explicit target and Pronuncia; no accidental orders or costs; measure map area             |
+| UX1.4 | Tribe, person, work and inventory                                                                                                         | Clear priorities and actionable blockers; progressive disclosure; preserve unknown concepts                                          |
+| UX1.5 | Spark, lexicon, teaching, dogma                                                                                                           | Distinct discovery ceremony, accessible controls, clear cause/effect, no hidden rule changes                                         |
+| UX1.6 | Atlas, cities, diplomacy, laws and victory                                                                                                | Consistent advanced-era UI, test six-slot orders and all late panels                                                                 |
+| G1.1  | Terrain, water, vegetation and lighting                                                                                                   | Four biomes and seasons, day/night, stable seed, readable terrain and selectable resources                                           |
+| G1.2  | Character and fauna asset studies                                                                                                         | Distinct age, silhouettes, clothing and species; consistent scale and ground anchors                                                 |
+| G1.3  | Buildings, camp and settlement evolution                                                                                                  | All existing building kinds and states, visible stock and work, no collision changes                                                 |
+| G1.4  | Renderer decision spike                                                                                                                   | Compare improved Canvas against isolated 3D prototype using same state; no production migration until measured                       |
+| G1.5  | Regional world, coast, cities and routes                                                                                                  | Preserve geography, fog, targets, travel and strategic readability                                                                   |
+| A1.1  | Locomotion and idle                                                                                                                       | Smooth starts/stops, no foot sliding where feasible, pause and speed correctness                                                     |
+| A1.2  | Work, carry, construction and teaching                                                                                                    | Pose follows actual task phase, grip and target; no false resource delivery                                                          |
+| A1.3  | Wildlife, combat and reactions                                                                                                            | Event-driven attacks and damage; no phantom hits; carcasses remain still                                                             |
+| A1.4  | Environmental and UI animation                                                                                                            | Wind, water, fire, weather, transitions and discovery feedback; reduced motion                                                       |
+| Q1.1  | Integrated visual and interaction regression                                                                                              | Desktop and mobile screenshots, performance, long-session memory, save roundtrip and real orders                                     |
 
 ## Execution rules
 
