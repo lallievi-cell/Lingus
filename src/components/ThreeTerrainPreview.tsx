@@ -80,9 +80,27 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
         composer = null;
       }
     }
+    const diagnostics = new URLSearchParams(window.location.search).get('stats') === '1';
+    const stats = document.createElement('div');
+    stats.style.cssText = 'position:absolute;right:8px;top:8px;z-index:5;pointer-events:none;background:rgba(12,24,20,.86);color:#e5efdc;padding:8px 10px;border-radius:6px;font:11px/1.5 monospace;white-space:pre';
+    if (diagnostics) element.appendChild(stats);
+    let sampleStart = performance.now();
+    let frameCount = 0;
+    let renderCount = 0;
+    let renderMs = 0;
+    let lastCalls = 0;
+    let lastTriangles = 0;
     const drawScene = () => {
+      const start = performance.now();
+      if (diagnostics) { renderer.info.autoReset = false; renderer.info.reset(); }
       if (composer) composer.render();
       else renderer.render(terrain.scene, terrain.camera);
+      if (diagnostics) {
+        renderCount++;
+        renderMs += performance.now() - start;
+        lastCalls = renderer.info.render.calls;
+        lastTriangles = renderer.info.render.triangles;
+      }
     };
     const render = () => {
       const width = Math.max(1, element.clientWidth);
@@ -97,6 +115,24 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     let previousFrame = performance.now();
     const animate = () => {
       const now = performance.now();
+      if (diagnostics) {
+        frameCount++;
+        const elapsed = now - sampleStart;
+        if (elapsed >= 1000) {
+          const fps = frameCount * 1000 / elapsed;
+          stats.textContent = [
+            'LINGUS · RENDER STATS',
+            'RAF: ' + fps.toFixed(1) + ' fps · ' + (elapsed / frameCount).toFixed(1) + ' ms',
+            'Draws/s: ' + (renderCount * 1000 / elapsed).toFixed(1),
+            'CPU submit: ' + (renderMs / Math.max(1, renderCount)).toFixed(1) + ' ms',
+            'Calls: ' + lastCalls.toLocaleString(),
+            'Triangles: ' + lastTriangles.toLocaleString(),
+            'Canvas: ' + renderer.domElement.width + ' × ' + renderer.domElement.height,
+            'SSAO: ' + (composer ? 'ON' : 'OFF'),
+          ].join('\n');
+          sampleStart = now; frameCount = 0; renderCount = 0; renderMs = 0;
+        }
+      }
       const changed = terrain.animateUnits((now - previousFrame) / 1000);
       previousFrame = now;
       controls.update();
@@ -161,6 +197,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       composer?.dispose();
       terrain.dispose();
       renderer.dispose();
+      stats.remove();
       renderer.domElement.remove();
     };
   }, []);
