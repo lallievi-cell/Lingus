@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GameState } from '../game/types';
 import { createThreeTerrainScene } from './threeTerrainScene';
 
@@ -21,7 +22,18 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.touchAction = 'none';
     element.appendChild(renderer.domElement);
+    const controls = new OrbitControls(terrain.camera, renderer.domElement);
+    controls.target.set(state.home.x, 0, state.home.y);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.12;
+    controls.minDistance = 12;
+    controls.maxDistance = 260;
+    controls.minPolarAngle = Math.PI / 8;
+    controls.maxPolarAngle = Math.PI / 2.5;
+    controls.enablePan = false;
+    controls.update();
 
     const render = () => {
       const width = Math.max(1, element.clientWidth);
@@ -31,6 +43,14 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
       terrain.camera.updateProjectionMatrix();
       renderer.render(terrain.scene, terrain.camera);
     };
+    let frame = 0;
+    const animate = () => {
+      controls.update();
+      frame = window.requestAnimationFrame(animate);
+    };
+    const draw = () => renderer.render(terrain.scene, terrain.camera);
+    controls.addEventListener('change', draw);
+    animate();
     const observer = new ResizeObserver(render);
     observer.observe(element);
     const onContextLost = (event: Event) => {
@@ -42,6 +62,9 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
 
     return () => {
       observer.disconnect();
+      window.cancelAnimationFrame(frame);
+      controls.removeEventListener('change', draw);
+      controls.dispose();
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       terrain.dispose();
       renderer.dispose();
