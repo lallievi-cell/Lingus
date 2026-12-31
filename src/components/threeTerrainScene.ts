@@ -83,22 +83,33 @@ export function createThreeTerrainScene(state: GameState) {
   groundDetail.generateMipmaps = true;
   groundDetail.needsUpdate = true;
   const materials = new Map<number, THREE.MeshStandardMaterial>();
-  const moss = new THREE.Color(0x687d4d);
-  const meadow = new THREE.Color(0x8c9a61);
   const earth = new THREE.Color(0xa58b64);
   const tint = new THREE.Color();
+  const biomePalette: Record<keyof typeof biomeColors, [number, number]> = {
+    forest: [0x43583a, 0x78844d],
+    plain: [0x71864e, 0xa2a76b],
+    mountain: [0x686b66, 0xb4ad9c],
+    river: [0x426b78, 0x779c9e],
+    wetland: [0x475f49, 0x84917a],
+    dryland: [0x987653, 0xcbb38b],
+    coast: [0xb19a71, 0xe0cda6],
+    sea: [0x345c76, 0x578e9a],
+  };
+  const biomeTints = Object.fromEntries(
+    Object.entries(biomePalette).map(([key, pair]) => [key, pair.map((value) => new THREE.Color(value))]),
+  ) as Record<keyof typeof biomeColors, THREE.Color[]>;
   const groundMeshes: THREE.Mesh[] = [];
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
     if (!material) {
       material = new THREE.MeshStandardMaterial({
-        color: sector.biome === 'plain' || sector.biome === 'forest' ? 0xffffff : color,
-        roughness: 0.95,
+        color: sector.biome === null ? color : 0xffffff,
+        roughness: sector.biome === 'river' || sector.biome === 'sea' ? 0.24 : sector.biome === 'wetland' ? 0.68 : 0.95,
         vertexColors: sector.biome !== null,
-        map: sector.biome === 'plain' || sector.biome === 'forest' ? groundDetail : null,
-        bumpMap: sector.biome === 'plain' || sector.biome === 'forest' ? groundDetail : null,
-        bumpScale: 0.045,
+        map: sector.biome !== null && sector.biome !== 'river' && sector.biome !== 'sea' ? groundDetail : null,
+        bumpMap: sector.biome !== null && sector.biome !== 'river' && sector.biome !== 'sea' ? groundDetail : null,
+        bumpScale: sector.biome === 'mountain' ? 0.13 : sector.biome === 'coast' ? 0.025 : 0.045,
 
       });
       materials.set(color, material);
@@ -115,12 +126,15 @@ export function createThreeTerrainScene(state: GameState) {
       const distance = Math.hypot(x - terrain.home.x, z - terrain.home.z);
       const clearing = 1 - THREE.MathUtils.smoothstep(distance + (broad - 0.5) * 8, 5, 15);
       if (sector.biome === 'plain' || sector.biome === 'forest') {
-        tint.copy(moss).lerp(meadow, broad).lerp(earth, clearing * 0.85);
+        tint.copy(biomeTints[sector.biome][0]).lerp(biomeTints[sector.biome][1], broad).lerp(earth, clearing * 0.85);
         tint.multiplyScalar(0.82 + detail * 0.3);
         colors.set([tint.r, tint.g, tint.b], i * 3);
+      } else if (sector.biome !== null) {
+        const pair = biomeTints[sector.biome];
+        tint.copy(pair[0]).lerp(pair[1], broad).multiplyScalar(0.86 + detail * 0.2);
+        colors.set([tint.r, tint.g, tint.b], i * 3);
       } else {
-        const tone = 0.8 + detail * 0.2;
-        colors.set([tone, tone, tone], i * 3);
+        colors.set([1, 1, 1], i * 3);
       }
     }
     tileGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
