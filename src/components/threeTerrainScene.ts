@@ -23,6 +23,12 @@ export function createThreeTerrainScene(state: GameState) {
   sun.position.set(-100, 180, -80);
   scene.add(sun);
 
+  // Visual relief only: simulation distances and navigation remain unchanged.
+  const groundHeight = (x: number, z: number) => {
+    const distance = Math.hypot(x - terrain.home.x, z - terrain.home.z);
+    const outsideCamp = Math.min(1, Math.max(0, (distance - 10) / 22));
+    return outsideCamp * (1.1 * Math.sin(x * 0.065) + 0.8 * Math.cos(z * 0.08));
+  };
   const geometry = new THREE.PlaneGeometry(1, 1, 32, 32);
   geometry.rotateX(-Math.PI / 2);
   // A small deterministic pigment texture is shared across revealed land.
@@ -66,7 +72,16 @@ export function createThreeTerrainScene(state: GameState) {
       });
       materials.set(color, material);
     }
-    const mesh = new THREE.Mesh(geometry, material);
+    const tileGeometry = geometry.clone();
+    const vertices = tileGeometry.getAttribute('position');
+    for (let i = 0; i < vertices.count; i++) {
+      const x = sector.center.x + vertices.getX(i) * sector.size;
+      const z = sector.center.z + vertices.getZ(i) * sector.size;
+      vertices.setY(i, groundHeight(x, z));
+    }
+    vertices.needsUpdate = true;
+    tileGeometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(tileGeometry, material);
     mesh.position.set(sector.center.x, 0, sector.center.z);
     mesh.scale.set(sector.size, 1, sector.size);
     scene.add(mesh);
@@ -79,7 +94,7 @@ export function createThreeTerrainScene(state: GameState) {
   for (const unit of state.units) {
     if (!isWorldPointRevealed(state, unit.x, unit.y)) continue;
     const marker = new THREE.Mesh(markerGeometry, markerMaterial);
-    marker.position.set(unit.x, 1.5, unit.y);
+    marker.position.set(unit.x, groundHeight(unit.x, unit.y) + 1.5, unit.y);
     marker.scale.set(0.65, 1.5, 0.65);
     markers.add(marker);
   }
@@ -96,14 +111,14 @@ export function createThreeTerrainScene(state: GameState) {
     if (!isWorldPointRevealed(state, entity.x, entity.y)) continue;
     if (entity.kind === 'tree' && entity.amount > 0) {
       const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-      trunk.position.set(entity.x, 2.5, entity.y);
+      trunk.position.set(entity.x, groundHeight(entity.x, entity.y) + 2.5, entity.y);
       const crown = new THREE.Mesh(crownGeometry, crownMaterial);
-      crown.position.set(entity.x, 6, entity.y);
+      crown.position.set(entity.x, groundHeight(entity.x, entity.y) + 6, entity.y);
       crown.scale.set(1, 1.25, 1);
       scene.add(trunk, crown);
     } else if (entity.kind === 'stone' || entity.kind === 'ore') {
       const rock = new THREE.Mesh(rockGeometry, rockMaterial);
-      rock.position.set(entity.x, 0.65, entity.y);
+      rock.position.set(entity.x, groundHeight(entity.x, entity.y) + 0.65, entity.y);
       rock.scale.set(1.4, 0.7, 1);
       scene.add(rock);
     }
@@ -120,7 +135,7 @@ export function createThreeTerrainScene(state: GameState) {
   for (const unit of state.units) {
     if (!isWorldPointRevealed(state, unit.x, unit.y)) continue;
     const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
-    shadow.position.set(unit.x, 0.025, unit.y);
+    shadow.position.set(unit.x, groundHeight(unit.x, unit.y) + 0.025, unit.y);
     shadow.scale.set(0.9, 1, 0.65);
     scene.add(shadow);
   }
@@ -156,7 +171,7 @@ export function createThreeTerrainScene(state: GameState) {
         Math.abs(tile.center.z - z) < tile.size / 2,
     );
     if (sector?.biome !== 'plain' && sector?.biome !== 'forest') continue;
-    dummy.position.set(x, 0.015, z);
+    dummy.position.set(x, groundHeight(x, z) + 0.015, z);
     dummy.rotation.set(0, random() * Math.PI * 2, 0);
     dummy.scale.setScalar(0.65 + random() * 0.8);
     dummy.updateMatrix();
@@ -173,6 +188,9 @@ export function createThreeTerrainScene(state: GameState) {
     scene,
     camera,
     dispose() {
+      scene.traverse((object) => {
+        if (object instanceof THREE.Mesh && object.geometry !== geometry) object.geometry.dispose();
+      });
       geometry.dispose();
       pigmentTexture.dispose();
       grass.dispose();
