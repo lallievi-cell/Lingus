@@ -531,6 +531,45 @@ export function createThreeTerrainScene(state: GameState) {
   ferns.count = fernCount;
   scene.add(ferns);
 
+  const flowerGeometry = new THREE.BufferGeometry();
+  const flowerVertices: number[] = [];
+  const flowerColors: number[] = [];
+  const stemTint = new THREE.Color(0x56753d);
+  const petalTint = new THREE.Color(0xf1e3ba);
+  const centerTint = new THREE.Color(0xd9a63e);
+  const flowerTriangle = (a: number[], b: number[], c: number[], color: THREE.Color) => {
+    flowerVertices.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) flowerColors.push(color.r, color.g, color.b);
+  };
+  flowerTriangle([-0.015,0,0],[0.015,0,0],[0,0.34,0],stemTint);
+  flowerTriangle([0,0,-0.015],[0,0,0.015],[0,0.34,0],stemTint);
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    flowerTriangle([0,0.34,0],[Math.cos(a-0.3)*0.1,0.35,Math.sin(a-0.3)*0.1],[Math.cos(a+0.3)*0.1,0.35,Math.sin(a+0.3)*0.1],petalTint);
+    flowerTriangle([0,0.36,0],[Math.cos(a)*0.035,0.36,Math.sin(a)*0.035],[Math.cos(a+Math.PI/3)*0.035,0.36,Math.sin(a+Math.PI/3)*0.035],centerTint);
+  }
+  flowerGeometry.setAttribute('position',new THREE.Float32BufferAttribute(flowerVertices,3));
+  flowerGeometry.setAttribute('color',new THREE.Float32BufferAttribute(flowerColors,3));
+  flowerGeometry.computeVertexNormals();
+  const flowerMaterial = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:0.9});
+  const flowers = new THREE.InstancedMesh(flowerGeometry,flowerMaterial,400);
+  let flowerCount=0;
+  for(let i=0;i<400;i++){
+    const x=terrain.home.x+(hash(i,711)-0.5)*75;
+    const z=terrain.home.z+(hash(i,713)-0.5)*75;
+    if(!isWorldPointRevealed(state,x,z)||Math.hypot(x-terrain.home.x,z-terrain.home.z)<8)continue;
+    const sector=terrain.sectors.find(tile=>Math.abs(tile.center.x-x)<tile.size/2&&Math.abs(tile.center.z-z)<tile.size/2);
+    if(sector?.biome!=='plain'&&sector?.biome!=='forest')continue;
+    if(noise(x*0.22,z*0.22)<0.55)continue;
+    dummy.position.set(x,groundHeight(x,z)+0.02,z);
+    dummy.rotation.set(0,hash(i,719)*Math.PI*2,0);
+    dummy.scale.setScalar(0.7+hash(i,723)*0.65);
+    dummy.updateMatrix();
+    flowers.setMatrixAt(flowerCount++,dummy.matrix);
+  }
+  flowers.count=flowerCount;
+  scene.add(flowers);
+
   // Small non-interactive forest-floor debris, distinct from collectible nodes.
   const debrisGeometry = new THREE.IcosahedronGeometry(0.13, 0);
   const debrisMaterial = new THREE.MeshStandardMaterial({ color: 0x82775c, roughness: 1 });
@@ -872,6 +911,7 @@ export function createThreeTerrainScene(state: GameState) {
       grassMaterial.color.copy(grassTints[calendar.season]);
       grass.visible = calendar.season !== 3;
       ferns.visible = calendar.season !== 3;
+      flowers.visible = calendar.season === 0 || calendar.season === 1;
       fernMaterial.color.setHex(calendar.season === 2 ? 0xc8ad72 : 0xffffff);
       shrubMaterial.color.copy(leafTints[calendar.season]);
       for (const [color, material] of materials) {
@@ -1154,6 +1194,9 @@ export function createThreeTerrainScene(state: GameState) {
       selectionGeometry.dispose();
       selectionMaterial.dispose();
       sun.shadow.dispose();
+      flowers.dispose();
+      flowerGeometry.dispose();
+      flowerMaterial.dispose();
       ferns.dispose();
       fernGeometry.dispose();
       fernMaterial.dispose();
