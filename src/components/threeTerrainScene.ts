@@ -1224,9 +1224,11 @@ export function createThreeTerrainScene(state: GameState) {
         const person = (unit.age < 5 && child ? child.scene : unit.age >= 14 && elder && unit.sex !== 'F' ? elder.scene : unit.sex === 'F' && female ? female.scene : model).clone(true);
         person.rotation.y = 0;
         anchor.rotation.y = index * 2.39996;
-        const height = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.96 + (index % 3) * 0.04;
-        person.scale.set(height * (unit.sex === 'F' ? 0.94 : 1.03), height, height);
         const identity = Array.from(unit.id).reduce((value, char) => Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+        const stature = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.91 + hash(identity, 1211) * 0.17;
+        const build = 0.88 + hash(identity, 1213) * 0.24;
+        const depth = 0.92 + hash(identity, 1217) * 0.16;
+        person.scale.set(stature * build * (unit.sex === 'F' ? 0.94 : 1.03), stature, stature * depth);
         const beard = unit.age >= 5 && unit.sex !== 'F' && hash(identity, 1201) > 0.48;
         const knot = unit.age >= 5 && hash(identity, 1203) > 0.65;
         person.traverse(object => {
