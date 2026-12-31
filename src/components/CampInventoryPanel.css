@@ -276,3 +276,46 @@
     padding: 12px;
   }
 }
+
+/* UX1.4e: delivered stock, incoming loads and capacity read as separate layers. */
+.app:not([data-contrast='high']) .camp-inventory-row {
+  background: #faf5e9;
+  border-color: #b6aa90;
+  align-items: center;
+}
+.app:not([data-contrast='high']) .camp-inventory-row.is-empty {
+  background: #eee9dc;
+  border-style: dashed;
+}
+.app .camp-inventory-quantity {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.app .camp-inventory-row dd {
+  min-width: 0;
+}
+.app:not([data-contrast='high']) .camp-inventory-incoming {
+  color: #365a43;
+  background: #e2ead8;
+  border-radius: 4px;
+  padding: 3px 5px;
+}
+.app .camp-inventory-incoming > svg {
+  flex-shrink: 0;
+}
+.app:not([data-contrast='high']) .camp-inventory-capacity {
+  background: #eee7d8;
+  border-color: #b6aa90;
+}
+.app:not([data-contrast='high'])
+  .camp-inventory-capacity-pool.is-full
+  .camp-inventory-capacity-heading {
+  color: #783c25;
+}
+.app:not([data-contrast='high']) .camp-inventory-capacity-pool.is-full .filled {
+  background: #a3492e;
+}
+.app .camp-inventory-focus:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
