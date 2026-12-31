@@ -101,6 +101,8 @@ export function createThreeTerrainScene(state: GameState) {
   groundDetail.minFilter = THREE.LinearMipmapLinearFilter;
   groundDetail.generateMipmaps = true;
   groundDetail.needsUpdate = true;
+  const groundWetness = { value: 0 };
+  const groundSeason = { value: 0 };
   const waterTime = { value: 0 };
   const waterWind = { value: 0.18 };
   const waterMaterials: THREE.MeshStandardMaterial[] = [];
@@ -137,6 +139,32 @@ export function createThreeTerrainScene(state: GameState) {
         bumpScale: sector.biome === 'mountain' ? 0.13 : sector.biome === 'coast' ? 0.025 : 0.045,
 
       });
+      if (sector.biome !== null && sector.biome !== 'river' && sector.biome !== 'sea') {
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms.groundWetness = groundWetness;
+          shader.uniforms.groundSeason = groundSeason;
+          shader.vertexShader = 'varying vec3 groundWorld;\n' + shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\ngroundWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
+          shader.fragmentShader = 'uniform float groundWetness; uniform float groundSeason; varying vec3 groundWorld;\n' + shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            vec2 p = groundWorld.xz;
+            float patch = sin(p.x * 0.73 + sin(p.y * 0.47) * 2.0) * cos(p.y * 0.64);
+            float grit = fract(sin(dot(floor(p * 18.0), vec2(12.9898, 78.233))) * 43758.5453);
+            float stone = smoothstep(0.94, 0.99, grit);
+            diffuseColor.rgb *= 0.94 + patch * 0.08 + grit * 0.08;
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.22, stone * 0.45);
+            if (groundSeason > 1.5 && groundSeason < 2.5) {
+              float litter = smoothstep(0.91, 0.98, grit) * smoothstep(-0.2, 0.6, patch);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.29, 0.13, 0.045), litter * 0.6);
+            }
+            diffuseColor.rgb *= 1.0 - groundWetness * (0.13 + patch * 0.05);
+          `);
+          shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>',
+            '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, groundWetness * 0.65);');
+        };
+        material.customProgramCacheKey = () => 'lingus-ground-layered-v1';
+      }
       if (sector.biome === 'river' || sector.biome === 'sea') {
         const river = sector.biome === 'river';
         material.roughness = river ? 0.3 : 0.18;
@@ -719,6 +747,8 @@ export function createThreeTerrainScene(state: GameState) {
     const storm = weather.storm;
     const blizzard = weather.blizzard;
     const drought = weather.drought;
+    groundWetness.value = storm && !blizzard ? 1 : 0;
+    groundSeason.value = calendar.season;
     rain.visible = storm && !blizzard;
     snow.visible = blizzard;
     windStrength = blizzard ? 1.1 : storm ? 0.85 : drought ? 0.3 : 0.18;
