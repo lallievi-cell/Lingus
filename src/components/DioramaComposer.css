@@ -1,19 +1,19 @@
 /* The phrase sits in cut stone. A warm inlay marks the next slot and the
    full voice action brightens when the phrase can actually be used. */
 .app:not([data-contrast='high']) .language-workbench {
-  --deck-body: color-mix(in srgb, #1c1d18 83%, var(--ui-shadow, #75664a));
-  --deck-recess: #191a16;
+  --deck-body: color-mix(in srgb, #1c3028 83%, var(--ui-shadow, #75664a));
+  --deck-recess: #14251e;
   --deck-rim: color-mix(in srgb, #5e5139 50%, var(--ui-frame, #99856b));
   --deck-ink: #f2e7d1;
-  --deck-muted: #cec1a9;
+  --deck-muted: #ded3bc;
   --deck-inscription: #382c1c;
   color: var(--deck-ink);
   background:
     linear-gradient(
       110deg,
-      #383024d6,
+      #304438e6,
       color-mix(in srgb, var(--deck-body) 83%, transparent) 46%,
-      #1c211dd9
+      #172b23e8
     ),
     var(--frame-grain) center / 380px !important;
   border-top: 1px solid var(--deck-rim) !important;
@@ -467,5 +467,34 @@
   .app:not([data-contrast='high']) .language-workbench .mobile-dock-header {
     margin-top: 0;
     border-top: 0;
+  }
+}
+
+/* UX1.3a: distinguish the empty, next, filled and editable word states. */
+.app:not([data-contrast='high']) .language-workbench .sentence-slot {
+  border-radius: 6px !important;
+}
+.app:not([data-contrast='high']) .language-workbench .sentence-slot[data-next='true'] {
+  box-shadow: inset 0 0 0 1px #e7bd7d55, inset 0 1px 3px #080906aa !important;
+}
+.app:not([data-contrast='high']) .language-workbench .sentence-slot.filled {
+  border-radius: 6px !important;
+}
+.app:not([data-contrast='high'])
+  .language-workbench
+  .sentence-slot:is(.editing, [data-active='true']) {
+  outline: 2px solid #f5cb82;
+  outline-offset: -3px;
+}
+.app:not([data-contrast='high'])
+  .language-workbench
+  .command-deck[data-command-composed='true']
+  .composer-actions
+  .pronounce-button:not(:disabled) {
+  border-radius: 7px !important;
+}
+@media (hover: hover) {
+  .app:not([data-contrast='high']) .language-workbench .sentence-slot:not(:disabled):hover {
+    filter: brightness(1.08);
   }
 }
