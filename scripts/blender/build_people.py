@@ -368,4 +368,32 @@ for side in ("L", "R"):
         modifier = mesh.modifiers.new("Skeletal deformation", "ARMATURE")
         modifier.object = rig
         modifier.use_deform_preserve_volume = True
+# Bind remaining rigid clothing and facial pieces to the corresponding bones.
+for obj in list(bpy.context.scene.objects):
+    if obj.type != "MESH" or any(m.type == "ARMATURE" for m in obj.modifiers):
+        continue
+    parent_name = obj.parent.name if obj.parent else ""
+    if parent_name in rig.data.bones:
+        bone_name = parent_name
+        if obj.name.startswith(("Foot", "Hide moccasin", "Ankle binding")):
+            bone_name = "Foot_" + parent_name[-1]
+        elif obj.name.startswith(("Hand", "Thumb")):
+            bone_name = "Hand_" + parent_name[-1]
+    elif obj.name.startswith(("Hair", "Swept", "Back hair", "Nose", "Ear", "Eye", "Mouth", "Variant", "Eyebrow")):
+        bone_name = "Head"
+    else:
+        bone_name = "Chest"
+    world = obj.matrix_world.copy()
+    obj.parent = None
+    obj.matrix_world = world
+    group = obj.vertex_groups.new(name=bone_name)
+    group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
+    modifier = obj.modifiers.new("Rig binding", "ARMATURE")
+    modifier.object = rig
+# Remove obsolete empty pivot objects from the experimental export only.
+for obj in list(bpy.context.scene.objects):
+    if obj.type == "EMPTY" and obj.name in rig.data.bones:
+        bpy.data.objects.remove(obj, do_unlink=True)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-rig-study.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out / "person-rig-study.glb").resolve()), export_format="GLB")
+
