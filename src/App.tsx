@@ -292,6 +292,7 @@ function App() {
   const [taskOutcomes, setTaskOutcomes] = useState<TaskOutcome[]>([]);
   const outcomeSnapshot = useRef(game);
   const [orderFeedback, setOrderFeedback] = useState<MapOrderFeedback | null>(null);
+  const [pronunciationPulse, setPronunciationPulse] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
   const sentenceSlotsRef = useRef<HTMLDivElement>(null);
   const previousSentenceLength = useRef(0);
@@ -1066,6 +1067,7 @@ function App() {
     setGame(remembered);
     if (success) {
       playtest.recordAction('command-accepted');
+      setPronunciationPulse((previous) => previous + 1);
       closeWordBank();
       setOrderFeedback(mapOrderFeedback(game, next, trace));
     }
@@ -2629,6 +2631,9 @@ function App() {
           aria-live="polite"
         >
           <span className={`feedback-dot ${commandComposed ? 'valid' : ''}`} aria-hidden="true" />
+          {pronunciationPulse > 0 && (
+            <span key={pronunciationPulse} className="pronunciation-pulse" aria-hidden="true" />
+          )}
           <span className="command-feedback-extended">
             {sentence.length === 0 ? 'Scegli chi agisce e cosa deve fare.' : commandFeedback}
           </span>
