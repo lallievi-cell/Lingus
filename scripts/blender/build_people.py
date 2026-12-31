@@ -49,7 +49,15 @@ oval("Belt", (0, 0, 0.91), (0.245, 0.16, 0.055), belt)
 oval("Neck", (0, 0, 1.47), (0.09, 0.09, 0.12), skin)
 oval("Head", (0, -0.015, 1.65), (0.155, 0.145, 0.19), skin)
 oval("Hair cap", (0, 0.035, 1.73), (0.164, 0.14, 0.13), hair)
-oval("Nose", (0, -0.145, 1.64), (0.035, 0.045, 0.045), skin)
+oval("Nose", (0, -0.145, 1.64), (0.028, 0.035, 0.038), skin)
+eye = material("Eyes", (0.035, 0.023, 0.017))
+lip = material("Mouth", (0.23, 0.095, 0.065))
+for side in (-1, 1):
+    oval("Eye", (side * 0.057, -0.144, 1.685), (0.023, 0.013, 0.014), eye)
+    oval("Ear", (side * 0.15, 0, 1.65), (0.032, 0.04, 0.065), skin)
+oval("Mouth", (0, -0.143, 1.58), (0.047, 0.012, 0.009), lip)
+oval("Hide skirt", (0, 0, 0.78), (0.255, 0.17, 0.24), hide)
+oval("Belt clasp", (0, -0.164, 0.91), (0.05, 0.022, 0.035), belt)
 for side in (-1, 1):
     x = side * 0.13
     limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin)
@@ -61,6 +69,34 @@ for side in (-1, 1):
     limb("Upper arm", shoulder, elbow, 0.075, skin)
     limb("Forearm", elbow, wrist, 0.06, skin)
     oval("Hand", wrist, (0.065, 0.045, 0.085), skin)
+
+# Fuse overlapping skin parts into one continuous sculpt surface.
+skin_parts = [
+    obj for obj in bpy.context.scene.objects
+    if obj.type == "MESH" and obj.data.materials and obj.data.materials[0] == skin
+    and not obj.name.startswith(("Nose", "Ear"))
+]
+bpy.ops.object.select_all(action="DESELECT")
+for obj in skin_parts:
+    obj.select_set(True)
+bpy.context.view_layer.objects.active = skin_parts[0]
+bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+bpy.ops.object.join()
+body = bpy.context.object
+body.name = "Continuous skin sculpt"
+remesh = body.modifiers.new("Continuous anatomy", "REMESH")
+remesh.mode = "VOXEL"
+remesh.voxel_size = 0.018
+bpy.ops.object.modifier_apply(modifier=remesh.name)
+smooth = body.modifiers.new("Surface smoothing", "SMOOTH")
+smooth.factor = 0.65
+smooth.iterations = 4
+bpy.ops.object.modifier_apply(modifier=smooth.name)
+decimate = body.modifiers.new("Mobile mesh budget", "DECIMATE")
+decimate.ratio = 0.55
+bpy.ops.object.modifier_apply(modifier=decimate.name)
+for face in body.data.polygons:
+    face.use_smooth = True
 
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "person-prototype.glb").resolve()), export_format="GLB")
