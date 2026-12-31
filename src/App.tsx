@@ -332,6 +332,13 @@ function App() {
               : 'Discreto'
             : 'Abbondante';
   const voiceMax = hasWord(game, 'S_07') ? 5 : 3;
+  const voiceLabel = numbered
+    ? `${Math.floor(game.voice)}/${voiceMax}`
+    : game.voice < 1
+      ? 'Esaurita'
+      : game.voice >= voiceMax
+        ? 'Piena'
+        : 'Disponibile';
   const known = WORD_ORDER.filter((id) => hasWord(game, id));
   const unreadEvents = (game.tribeEvents ?? []).filter((event) => !dismissedEvents.has(event.id));
   const objective = getObjective(game);
@@ -835,7 +842,11 @@ function App() {
   function handleSetGroupAnchor(anchor: Target) {
     setGroupAnchor(anchor);
     setSelectingGroup(false);
-    notify('Il gruppo comprende gli adulti entro 15 m dal punto scelto.');
+    notify(
+      numbered
+        ? 'Il gruppo comprende gli adulti entro 15 m dal punto scelto.'
+        : 'Il gruppo comprende gli adulti vicini al punto scelto.',
+    );
   }
 
   function chooseAllAdults() {
@@ -1049,7 +1060,11 @@ function App() {
       return;
     }
     if (game.voice < 1 && !['law', 'dogma', 'tradition'].includes(result.kind ?? 'direct')) {
-      notify('Non hai abbastanza Voce. Recuperi un punto ogni 10 secondi.');
+      notify(
+        numbered
+          ? 'Non hai abbastanza Voce. Recuperi un punto ogni 10 secondi.'
+          : 'Non hai abbastanza Voce. Attendi che si ricarichi.',
+      );
       return;
     }
     const trace = { assignedUnitIds: [] as string[] };
@@ -1368,12 +1383,16 @@ function App() {
       >
         <Users size={13} />
         {selectingGroup ? 'Indica il centro sulla mappa' : 'Scegli il gruppo'}
-        <span>raggio 15 m</span>
+        <span>{numbered ? 'raggio 15 m' : 'nelle vicinanze'}</span>
       </button>
       <button
         className="text-button camp-button"
         onClick={() => handleSetGroupAnchor({ type: 'point', ...game.home })}
-        title="Seleziona gli adulti entro quindici metri dal giaciglio, senza impartire ordini"
+        title={
+          numbered
+            ? 'Seleziona gli adulti entro quindici metri dal giaciglio, senza impartire ordini'
+            : 'Seleziona gli adulti vicini al giaciglio, senza impartire ordini'
+        }
       >
         <Home size={12} /> Vicini al campo
       </button>
@@ -2429,7 +2448,11 @@ function App() {
           <h2>Componi la frase</h2>
           <div
             className="voice-meter"
-            title="Ogni ordine diretto costa un punto Voce. Ne recuperi uno ogni 10 secondi."
+            title={
+              numbered
+                ? 'Ogni ordine diretto costa un punto Voce. Ne recuperi uno ogni 10 secondi.'
+                : 'Gli ordini diretti consumano Voce, che si ricarica nel tempo.'
+            }
           >
             <span>VOCE</span>
             {Array.from({ length: voiceMax }, (_, v) => v).map((v) => (
@@ -2437,9 +2460,7 @@ function App() {
                 <Wind size={13} />
               </span>
             ))}
-            <small>
-              {Math.floor(game.voice)}/{voiceMax}
-            </small>
+            <small>{voiceLabel}</small>
           </div>
         </div>
         <div className="command-deck" data-command-composed={commandComposed || undefined}>
@@ -2487,7 +2508,8 @@ function App() {
                 >
                   <Home size={16} />
                   <span className="recall-label">
-                    Raduna al campo<small aria-hidden="true">1 Voce</small>
+                    Raduna al campo
+                    <small aria-hidden="true">{numbered ? '1 Voce' : 'Usa Voce'}</small>
                   </span>
                 </button>
               )}
@@ -2639,7 +2661,9 @@ function App() {
           </span>
           <span className="command-feedback-compact">
             <span>{commandComposed ? (targetName ?? 'Frase composta') : commandFeedback}</span>
-            {commandComposed && orderUsesVoice && <strong>1 Voce</strong>}
+            {commandComposed && orderUsesVoice && (
+              <strong>{numbered ? '1 Voce' : 'Usa Voce'}</strong>
+            )}
           </span>
           <div className="keyboard-hints desktop-only-hints">
             <span>
@@ -2724,12 +2748,10 @@ function App() {
           compactStatus={
             <span
               className="mobile-voice"
-              aria-label={`Voce disponibile: ${Math.floor(game.voice)} su ${voiceMax}`}
+              aria-label={`Voce: ${voiceLabel}`}
             >
               <Wind size={14} />
-              <b>
-                {Math.floor(game.voice)}/{voiceMax}
-              </b>
+              <b>{voiceLabel}</b>
             </span>
           }
         >
