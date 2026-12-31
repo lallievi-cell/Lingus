@@ -90,7 +90,7 @@ export function createThreeTerrainScene(state: GameState) {
 
   // Temporary silhouettes use real entity positions, not invented scenery.
   const markers = new THREE.Group();
-  const people: { anchor: THREE.Group; fallback: THREE.Mesh }[] = [];
+  const people: { anchor: THREE.Group; fallback: THREE.Mesh; unit: GameState['units'][number] }[] = [];
   const markerGeometry = new THREE.SphereGeometry(1, 12, 8);
   const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xc9b79a, roughness: 1 });
   for (const unit of state.units) {
@@ -103,7 +103,7 @@ export function createThreeTerrainScene(state: GameState) {
     marker.position.set(0, 1.5, 0);
     anchor.add(marker);
     markers.add(anchor);
-    people.push({ anchor, fallback: marker });
+    people.push({ anchor, fallback: marker, unit });
   }
   scene.add(markers);
 
@@ -235,9 +235,29 @@ export function createThreeTerrainScene(state: GameState) {
         disposeModel(model);
         return;
       }
-      people.forEach(({ anchor, fallback }, index) => {
+      people.forEach(({ anchor, fallback, unit }, index) => {
         const person = model.clone(true);
         person.rotation.y = index * 2.39996;
+        const height = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.96 + (index % 3) * 0.04;
+        person.scale.set(height * (unit.sex === 'F' ? 0.94 : 1.03), height, height);
+        const skinColors = [0xa47756, 0x916347, 0xb98a65, 0x79523c];
+        const hideColors = [0x765034, 0x8c7049, 0x655a40, 0x95613e];
+        person.traverse((object) => {
+          if (!(object instanceof THREE.Mesh)) return;
+          const recolor = (source: THREE.Material) => {
+            const material = source.clone();
+            if (material instanceof THREE.MeshStandardMaterial) {
+              if (source.name === 'Skin') material.color.setHex(skinColors[index % skinColors.length]);
+              if (source.name === 'Tanned hide')
+                material.color.setHex(hideColors[index % hideColors.length]);
+              if (source.name === 'Dark hair' && unit.age >= 14) material.color.setHex(0x77736a);
+            }
+            return material;
+          };
+          object.material = Array.isArray(object.material)
+            ? object.material.map(recolor)
+            : recolor(object.material);
+        });
         anchor.remove(fallback);
         anchor.add(person);
       });
