@@ -152,18 +152,18 @@ export function createThreeTerrainScene(state: GameState) {
           shader.fragmentShader = 'uniform float groundWetness; uniform float groundSeason; uniform float snowCover; varying vec3 groundWorld;\n' + shader.fragmentShader;
           shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
             vec2 p = groundWorld.xz;
-            float patch = sin(p.x * 0.73 + sin(p.y * 0.47) * 2.0) * cos(p.y * 0.64);
+            float surfaceVariation = sin(p.x * 0.73 + sin(p.y * 0.47) * 2.0) * cos(p.y * 0.64);
             float grit = fract(sin(dot(floor(p * 18.0), vec2(12.9898, 78.233))) * 43758.5453);
             float stone = smoothstep(0.94, 0.99, grit);
-            diffuseColor.rgb *= 0.94 + patch * 0.08 + grit * 0.08;
+            diffuseColor.rgb *= 0.94 + surfaceVariation * 0.08 + grit * 0.08;
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.22, stone * 0.45);
             if (groundSeason > 1.5 && groundSeason < 2.5) {
-              float litter = smoothstep(0.91, 0.98, grit) * smoothstep(-0.2, 0.6, patch);
+              float litter = smoothstep(0.91, 0.98, grit) * smoothstep(-0.2, 0.6, surfaceVariation);
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.29, 0.13, 0.045), litter * 0.6);
             }
-            float snowMask = smoothstep(0.25, 0.65, snowCover + patch * 0.18 + grit * 0.07);
+            float snowMask = smoothstep(0.25, 0.65, snowCover + surfaceVariation * 0.18 + grit * 0.07);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.85, 0.89) * (0.93 + grit * 0.07), snowMask * 0.85);
-            diffuseColor.rgb *= 1.0 - groundWetness * (0.13 + patch * 0.05);
+            diffuseColor.rgb *= 1.0 - groundWetness * (0.13 + surfaceVariation * 0.05);
           `);
           shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>',
             '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, groundWetness * 0.65);');
@@ -751,6 +751,8 @@ export function createThreeTerrainScene(state: GameState) {
   skyDome.scale.setScalar(terrain.size * 1.6);
   skyDome.renderOrder = -100;
   skyDome.frustumCulled = false;
+  // Keep the last known reliable solid background until the dome is validated on mobile.
+  skyDome.visible = false;
   scene.add(skyDome);
   const skyDay = new THREE.Color(0xbcc9b9);
   const skyDusk = new THREE.Color(0xe4a17c);
@@ -777,8 +779,8 @@ export function createThreeTerrainScene(state: GameState) {
       shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         vec3 p = treeLocal;
         float grain = sin(p.x * 47.0 + sin(p.z * 13.0) * 2.4) * cos(p.y * 37.0 + p.z * 9.0);
-        float patch = sin(p.x * 12.0 + p.y * 15.0) * cos(p.z * 17.0 - p.y * 7.0);
-        ${bark ? 'diffuseColor.rgb *= 0.87 + grain * 0.12 + patch * 0.08;' : 'diffuseColor.rgb *= 0.94 + grain * 0.08 + patch * 0.12;'}
+        float surfaceVariation = sin(p.x * 12.0 + p.y * 15.0) * cos(p.z * 17.0 - p.y * 7.0);
+        ${bark ? 'diffuseColor.rgb *= 0.87 + grain * 0.12 + surfaceVariation * 0.08;' : 'diffuseColor.rgb *= 0.94 + grain * 0.08 + surfaceVariation * 0.12;'}
       `);
     };
     material.customProgramCacheKey = () => bark ? 'lingus-bark-detail-v1' : 'lingus-leaf-detail-v1';
@@ -1095,7 +1097,7 @@ export function createThreeTerrainScene(state: GameState) {
             object.castShadow = true;
             const treeMaterials = Array.isArray(object.material) ? object.material : [object.material];
             for (const material of treeMaterials) {
-              if (material instanceof THREE.MeshStandardMaterial) detailTreeMaterial(material);
+              if (material instanceof THREE.MeshStandardMaterial && new URLSearchParams(location.search).has('treeShader')) detailTreeMaterial(material);
               if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name)) {
                 seasonalCrowns.push({ mesh: object, evergreen, seed: hash(index, seasonalCrowns.length + 127) });
                 if (evergreen && !evergreenMaterials.has(material)) evergreenMaterials.set(material, material.color.clone());
