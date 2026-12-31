@@ -128,6 +128,13 @@ export function createThreeTerrainScene(state: GameState) {
   const groundMeshes: THREE.Mesh[] = [];
   const unknownTint = new THREE.Color(0x26332e);
   const frontierMaterials: THREE.MeshStandardMaterial[] = [];
+  const frontierBackground = new THREE.Mesh(
+    new THREE.PlaneGeometry(terrain.size * 5, terrain.size * 5),
+    new THREE.MeshBasicMaterial({ color: 0xbcc9b9, fog: false }),
+  );
+  frontierBackground.rotation.x = -Math.PI / 2;
+  frontierBackground.position.set(terrain.home.x, -4, terrain.home.z);
+  scene.add(frontierBackground);
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
@@ -274,7 +281,7 @@ export function createThreeTerrainScene(state: GameState) {
           positions.setY(i, positions.getY(i)+0.08);
         }
         frontier.setAttribute('frontierAlpha',new THREE.BufferAttribute(alpha,1));
-        const veil = new THREE.MeshStandardMaterial({color:0xbcc9b9, transparent:true, depthWrite:false, roughness:1});
+        const veil = new THREE.MeshStandardMaterial({color:0xbcc9b9, transparent:true, depthWrite:false, roughness:1, fog:false, emissive:0xbcc9b9, emissiveIntensity:0.65});
         veil.onBeforeCompile = shader => {
           shader.vertexShader = 'attribute float frontierAlpha; varying float vFrontierAlpha;\n'+shader.vertexShader;
           shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFrontierAlpha = frontierAlpha;');
@@ -1080,10 +1087,11 @@ export function createThreeTerrainScene(state: GameState) {
     skyUniforms.horizon.value.copy(sky);
     skyUniforms.zenith.value.copy(skyNight).lerp(new THREE.Color(0x729ab8), daylightFactor).lerp(sky, storm || blizzard ? 0.85 : 0.18);
     skyUniforms.cloudAmount.value = blizzard ? 0.95 : storm ? 0.9 : drought ? 0.12 : 0.38;
-    for (const material of frontierMaterials) material.color.copy(sky);
+    frontierBackground.material.color.copy(sky);
+    for (const material of frontierMaterials) { material.color.copy(sky); material.emissive.copy(sky); }
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(sky);
-      scene.fog.density = blizzard ? 0.012 : storm ? 0.007 : drought ? 0.006 : calendar.season === 3 ? 0.004 : 0.0025;
+      scene.fog.density = blizzard ? 0.0055 : storm ? 0.0035 : drought ? 0.0025 : calendar.season === 3 ? 0.0016 : 0.0011;
     }
     hemisphere.intensity = 0.78 + daylightFactor * 0.35;
     hemisphere.color.copy(moonlight).lerp(daylight, Math.max(daylightFactor, twilight * 0.4));
@@ -1365,6 +1373,8 @@ export function createThreeTerrainScene(state: GameState) {
         if (object instanceof THREE.Mesh && object.geometry !== geometry) object.geometry.dispose();
       });
       geometry.dispose();
+      frontierBackground.material.dispose();
+      frontierMaterials.forEach(material => material.dispose());
       groundDetail.dispose();
       puddles.dispose();
       puddleGeometry.dispose();
