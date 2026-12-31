@@ -5,8 +5,8 @@ import { isWorldPointRevealed } from '../game/worldDimensions';
 import { projectTerrain } from './renderer3dProjection';
 
 const biomeColors = {
-  forest: 0x536d46,
-  plain: 0x91a36c,
+  forest: 0x657d4b,
+  plain: 0x7d9160,
   mountain: 0x99978b,
   river: 0x507e89,
   wetland: 0x718c70,
@@ -42,54 +42,63 @@ export function createThreeTerrainScene(state: GameState) {
   };
   const geometry = new THREE.PlaneGeometry(1, 1, 32, 32);
   geometry.rotateX(-Math.PI / 2);
-  // A small deterministic pigment texture is shared across revealed land.
-  const textureSize = 128;
-  const pigment = new Uint8Array(textureSize * textureSize * 4);
-  for (let y = 0; y < textureSize; y++) {
-    for (let x = 0; x < textureSize; x++) {
-      const index = (y * textureSize + x) * 4;
-      const grain = ((Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263)) >>> 0) % 29;
-      const wash = 12 * Math.sin((x + y) * Math.PI / 16);
-      const value = Math.round(215 + grain + wash);
-      pigment.set([value, value, Math.round(value * 0.94), 255], index);
-    }
-  }
-  const pigmentTexture = new THREE.DataTexture(pigment, textureSize, textureSize);
-  pigmentTexture.wrapS = pigmentTexture.wrapT = THREE.RepeatWrapping;
-  pigmentTexture.repeat.set(8, 8);
-  pigmentTexture.magFilter = THREE.LinearFilter;
-  pigmentTexture.minFilter = THREE.LinearMipmapLinearFilter;
-  pigmentTexture.generateMipmaps = true;
-  pigmentTexture.needsUpdate = true;
+  // Multi-scale value noise avoids the previous repeating diagonal bands.
+  const hash = (x: number, z: number) => {
+    let n = Math.imul(x, 374761393) ^ Math.imul(z, 668265263);
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  };
+  const noise = (x: number, z: number) => {
+    const ix = Math.floor(x);
+    const iz = Math.floor(z);
+    const fx = x - ix;
+    const fz = z - iz;
+    const u = fx * fx * (3 - 2 * fx);
+    const v = fz * fz * (3 - 2 * fz);
+    return THREE.MathUtils.lerp(
+      THREE.MathUtils.lerp(hash(ix, iz), hash(ix + 1, iz), u),
+      THREE.MathUtils.lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), u),
+      v,
+    );
+  };
   const materials = new Map<number, THREE.MeshStandardMaterial>();
-  const positions = geometry.getAttribute('position');
-  const colors = new Float32Array(positions.count * 3);
-  for (let i = 0; i < positions.count; i++) {
-    const x = positions.getX(i);
-    const z = positions.getZ(i);
-    const tone = 0.88 + 0.07 * Math.sin(x * 29 + z * 17) + 0.05 * Math.cos(z * 41 - x * 13);
-    colors.set([tone, tone, tone], i * 3);
-  }
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const moss = new THREE.Color(0x687d4d);
+  const meadow = new THREE.Color(0x8c9a61);
+  const earth = new THREE.Color(0xa58b64);
+  const tint = new THREE.Color();
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
     if (!material) {
       material = new THREE.MeshStandardMaterial({
-        color,
+        color: sector.biome === 'plain' || sector.biome === 'forest' ? 0xffffff : color,
         roughness: 0.95,
         vertexColors: sector.biome !== null,
-        map: sector.biome === 'plain' || sector.biome === 'forest' ? pigmentTexture : null,
+
       });
       materials.set(color, material);
     }
     const tileGeometry = geometry.clone();
     const vertices = tileGeometry.getAttribute('position');
+    const colors = new Float32Array(vertices.count * 3);
     for (let i = 0; i < vertices.count; i++) {
       const x = sector.center.x + vertices.getX(i) * sector.size;
       const z = sector.center.z + vertices.getZ(i) * sector.size;
       vertices.setY(i, groundHeight(x, z));
+      const broad = noise(x * 0.075, z * 0.075);
+      const detail = noise(x * 0.32, z * 0.32);
+      const distance = Math.hypot(x - terrain.home.x, z - terrain.home.z);
+      const clearing = 1 - THREE.MathUtils.smoothstep(distance + (broad - 0.5) * 8, 5, 15);
+      if (sector.biome === 'plain' || sector.biome === 'forest') {
+        tint.copy(moss).lerp(meadow, broad).lerp(earth, clearing * 0.85);
+        tint.multiplyScalar(0.82 + detail * 0.3);
+        colors.set([tint.r, tint.g, tint.b], i * 3);
+      } else {
+        const tone = 0.8 + detail * 0.2;
+        colors.set([tone, tone, tone], i * 3);
+      }
     }
+    tileGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     vertices.needsUpdate = true;
     tileGeometry.computeVertexNormals();
     const mesh = new THREE.Mesh(tileGeometry, material);
@@ -308,7 +317,6 @@ export function createThreeTerrainScene(state: GameState) {
         if (object instanceof THREE.Mesh && object.geometry !== geometry) object.geometry.dispose();
       });
       geometry.dispose();
-      pigmentTexture.dispose();
       sun.shadow.dispose();
       grass.dispose();
       grassGeometry.dispose();
