@@ -111,15 +111,23 @@ export function Glyph({
 export function BrandMark({ size = 42 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 52 52" fill="none" aria-hidden="true">
-      <path d="M26 2 49 26 26 50 3 26Z" stroke="currentColor" strokeWidth="1.3" />
       <path
-        d="M26 11v29m-10-17 10 10 10-10m-10-12-7 8m7-8 7 8"
+        d="M26 3 45 14v24L26 49 7 38V14Z"
         stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
+        strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      <path d="M9 26h4m26 0h4" stroke="currentColor" strokeWidth="1.3" />
+      <path
+        d="M16 34c0-7 5-11 10-19 5 8 10 12 10 19-3 5-7 8-10 8s-7-3-10-8Z"
+        fill="currentColor"
+      />
+      <path d="M26 24c-3 5-5 8-5 11 0 3 2 5 5 6 3-1 5-3 5-6 0-3-2-6-5-11Z" fill="#1c3028" />
+      <path
+        d="M26 8v3M13 18l3 2m23-2-3 2M11 28h3m24 0h3"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
