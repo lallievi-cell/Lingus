@@ -47,3 +47,39 @@ Roadmap authored after static review of existing visual documentation. No fresh 
 - Never infer permission to expose a statistic from a visual redesign. Keep actual order acceptance distinct from draft readiness.
 - Inventory regression coverage extended for incoming quantities, capacity details and loss of Numero. Existing semantic readability and knowledge-access tests remain required.
 - Status: partial static review and test authoring only. Full browser audit and CI verification remain pending.
+
+## Production reset — commercial mobile quality gate
+
+The incremental UX sequence is paused after UX1.5a.3. The following production packages supersede its execution order, not its gameplay requirements. Prior CSS improvements are retained as a provisional baseline, not evidence of commercial quality.
+
+### P0 — Evidence and art bible
+
+- Capture the actual current build at 360×640, 390×744, 844×390 and desktop. Record source SHA, frame times and touch interaction traces.
+- Define original visual identity: painterly naturalistic prehistoric valley, tempera-like material language, forest and ochre palette, restrained gold for genuine discoveries, readable silhouettes and consistent lighting.
+- Specify typography, icon grammar, spacing, material treatments, asset scale, animation timing, accessibility and reduced motion. Reject generic dashboard styling, inconsistent generated art and ornamental clutter.
+- Use Northgard, Bad North, The Bonfire 2, Civilization and Hades II as quality references, never as sources of copied assets.
+
+### P1 — Vertical slice: first meaningful discovery
+
+- Cover the opening, camera and selection, a real resource-gathering order, actual work and delivery, a genuine cognitive spark, discovery, and the return to the valley.
+- Produce coherent world assets and character silhouettes, a world-first HUD, tactile command composition and event-driven feedback. Use real simulation events, not scripted fake success.
+- Preserve explicit Pronuncia, fog of knowledge, reversible Numero gating, Guided/Classic rules, costs, custody, memory and save compatibility. Do not expose future words or exact statistics through labels, tooltips or decorative meters.
+- Validate real gameplay in both modes. Prepared fixtures may supplement visual coverage but cannot replace ordinary playthroughs.
+
+### P2 — Asset and motion production
+
+- Establish source assets, licensing/provenance, atlas packing, consistent scale, anchors and visual review. Reject malformed or inconsistent generated imagery.
+- Improve terrain, vegetation, water, characters, fauna and buildings as coherent families. Benchmark Canvas before considering a renderer migration.
+- Animate locomotion, work, carrying, construction, teaching, weather and discovery using actual state. Preserve pause, speed and reduced motion.
+
+### P3 — Extend the approved slice
+
+Resume UX1.5b and the remaining UX/world packages only after P1 review. Apply the approved design system to every era, screen and interaction; avoid isolated cosmetic patches.
+
+### P4 — Release readiness
+
+Require formatting, unit tests, production build, browser tests, verified deployment, real mobile review, accessibility, save migration and long-session performance. Review dependency vulnerabilities and asset licensing. Commercial quality is a review outcome, not a percentage or an unverified AAA claim.
+
+### Definition of done
+
+Each package needs actual before/after captures, a source commit, verified test outcomes, known limitations and a playable build. No mockup may be presented as implemented gameplay. Do not claim performance targets without measurements. Avoid committing new work while a stabilization deployment is failing. Current status: production reset documented; P0 and P1 implementation and runtime evidence pending.
