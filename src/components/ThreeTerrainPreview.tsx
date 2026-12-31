@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GameState, Target } from '../game/types';
 import type { MapOrderFeedback } from './mapOrderFeedback';
@@ -53,13 +57,41 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     controls.enablePan = false;
     controls.update();
 
+    // Opt-in until the extra render targets are validated on mobile.
+    let composer: EffectComposer | null = null;
+    let ao: SSAOPass | null = null;
+    let output: OutputPass | null = null;
+    if (new URLSearchParams(window.location.search).get('ao') === '1') {
+      try {
+        composer = new EffectComposer(renderer);
+        composer.setPixelRatio(1);
+        composer.addPass(new RenderPass(terrain.scene, terrain.camera));
+        ao = new SSAOPass(terrain.scene, terrain.camera, 1, 1, 16);
+        ao.kernelRadius = 5;
+        ao.minDistance = 0.005;
+        ao.maxDistance = 0.08;
+        composer.addPass(ao);
+        output = new OutputPass();
+        composer.addPass(output);
+      } catch {
+        ao?.dispose();
+        output?.dispose();
+        composer?.dispose();
+        composer = null;
+      }
+    }
+    const drawScene = () => {
+      if (composer) composer.render();
+      else renderer.render(terrain.scene, terrain.camera);
+    };
     const render = () => {
       const width = Math.max(1, element.clientWidth);
       const height = Math.max(1, element.clientHeight);
       renderer.setSize(width, height);
       terrain.camera.aspect = width / height;
       terrain.camera.updateProjectionMatrix();
-      renderer.render(terrain.scene, terrain.camera);
+      composer?.setSize(width, height);
+      drawScene();
     };
     let frame = 0;
     let previousFrame = performance.now();
@@ -68,10 +100,10 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       const changed = terrain.animateUnits((now - previousFrame) / 1000);
       previousFrame = now;
       controls.update();
-      if (changed) renderer.render(terrain.scene, terrain.camera);
+      if (changed) drawScene();
       frame = window.requestAnimationFrame(animate);
     };
-    const draw = () => renderer.render(terrain.scene, terrain.camera);
+    const draw = drawScene;
     redraw.current = draw;
     controls.addEventListener('change', draw);
     animate();
@@ -124,6 +156,9 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       renderer.domElement.removeEventListener('pointerup', pointerUp);
       renderer.domElement.removeEventListener('pointercancel', cancel);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      ao?.dispose();
+      output?.dispose();
+      composer?.dispose();
       terrain.dispose();
       renderer.dispose();
       renderer.domElement.remove();
