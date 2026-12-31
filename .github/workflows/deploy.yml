@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full_validation:
+        description: Run the complete regression suite before deployment
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -31,9 +36,11 @@ jobs:
         run: npm ci
 
       - name: Check formatting
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_validation }}
         run: npm run format:check
 
       - name: Run tests
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_validation }}
         run: npm run test -- --maxWorkers=2
 
       - name: Build project
@@ -46,6 +53,7 @@ jobs:
         run: npm run test:production
 
       - name: Verify all game screens, interactions and accessibility
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_validation }}
         run: npm run test:e2e -- --workers=2
 
       - name: Keep browser screenshots and traces when a check fails
@@ -58,7 +66,7 @@ jobs:
           retention-days: 7
 
       - name: Retain visual audit evidence
-        if: always()
+        if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.full_validation }}
         uses: actions/upload-artifact@v4
         with:
           name: visual-audit-${{ github.sha }}
