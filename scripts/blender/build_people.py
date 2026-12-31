@@ -43,8 +43,40 @@ def limb(name, start, end, width, mat):
     obj.rotation_quaternion = delta.to_track_quat("Z", "Y")
 
 
-oval("Torso hide tunic", (0, 0, 1.12), (0.26, 0.15, 0.35), hide)
-oval("Pelvis", (0, 0, 0.83), (0.23, 0.15, 0.16), hide)
+# Tailored tunic with a continuous tapered cross section.
+def garment():
+    rings = [(0.69, 0.24, 0.17), (0.84, 0.23, 0.16), (0.96, 0.19, 0.14),
+             (1.14, 0.24, 0.16), (1.32, 0.27, 0.15), (1.42, 0.12, 0.10)]
+    import math
+    vertices = []
+    faces = []
+    n = 24
+    for z, rx, ry in rings:
+        for i in range(n):
+            angle = i * 2 * math.pi / n
+            fold = 1 + 0.045 * math.cos(angle * 5)
+            vertices.append((rx * math.cos(angle) * fold, ry * math.sin(angle) * fold, z))
+    for j in range(len(rings) - 1):
+        for i in range(n):
+            a = j * n + i
+            b = j * n + (i + 1) % n
+            faces.append((a, b, b + n, a + n))
+    faces.append(tuple(reversed(range(n))))
+    faces.append(tuple(range((len(rings) - 1) * n, len(rings) * n)))
+    mesh = bpy.data.meshes.new("Tailored hide topology")
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    obj = bpy.data.objects.new("Tailored hide tunic", mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(hide)
+    for face in mesh.polygons:
+        face.use_smooth = True
+    modifier = obj.modifiers.new("Soft garment folds", "SUBSURF")
+    modifier.levels = 2
+    modifier.render_levels = 2
+
+garment()
+
 oval("Belt", (0, 0, 0.91), (0.245, 0.16, 0.055), belt)
 oval("Neck", (0, 0, 1.47), (0.09, 0.09, 0.12), skin)
 oval("Head", (0, -0.015, 1.65), (0.155, 0.145, 0.19), skin)
@@ -60,7 +92,7 @@ for side in (-1, 1):
     oval("Eye", (side * 0.057, -0.144, 1.685), (0.023, 0.013, 0.014), eye)
     oval("Ear", (side * 0.15, 0, 1.65), (0.032, 0.04, 0.065), skin)
 oval("Mouth", (0, -0.143, 1.58), (0.047, 0.012, 0.009), lip)
-oval("Hide skirt", (0, 0, 0.78), (0.255, 0.17, 0.24), hide)
+
 oval("Belt clasp", (0, -0.164, 0.91), (0.05, 0.022, 0.035), belt)
 thread = material("Hide stitching", (0.55, 0.39, 0.22))
 for i in range(7):
@@ -70,13 +102,13 @@ for side in (-1, 1):
     x = side * 0.13
     limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin)
     limb("Calf", (x, 0.015, 0.47), (x, 0, 0.12), 0.075, skin)
-    oval("Foot", (x, -0.06, 0.075), (0.085, 0.15, 0.075), skin)
+    oval("Foot", (x, -0.06, 0.075), (0.078, 0.135, 0.075), skin)
     shoulder = (side * 0.24, 0, 1.35)
     elbow = (side * 0.34, 0, 1.07)
     wrist = (side * 0.35, -0.03, 0.83)
     limb("Upper arm", shoulder, elbow, 0.075, skin)
     limb("Forearm", elbow, wrist, 0.06, skin)
-    oval("Hand", wrist, (0.065, 0.045, 0.085), skin)
+    oval("Hand", wrist, (0.047, 0.033, 0.075), skin)
 
 # Fuse overlapping skin parts into one continuous sculpt surface.
 skin_parts = [
