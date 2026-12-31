@@ -242,3 +242,15 @@ for obj in bpy.context.scene.objects:
 oval("Elder shoulder mantle", (0, 0.035, 1.29), (0.275, 0.165, 0.115), hide)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-elder.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "person-elder.glb").resolve()), export_format="GLB")
+
+# Optional adult facial-hair and hairstyle meshes; runtime selects by stable identity.
+bpy.ops.wm.open_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
+hair = bpy.data.materials["Dark hair"]
+oval("VariantBeard_Chin", (0, -0.105, 1.53), (0.105, 0.067, 0.075), hair)
+for side in (-1, 1):
+    limb("VariantBeard_Jaw", (side * 0.115, -0.065, 1.62),
+         (side * 0.055, -0.12, 1.53), 0.037, hair)
+    oval("VariantBeard_Moustache", (side * 0.032, -0.151, 1.605), (0.037, 0.016, 0.013), hair)
+oval("VariantKnot_Back", (0, 0.155, 1.75), (0.085, 0.08, 0.085), hair)
+bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out / "person-prototype.glb").resolve()), export_format="GLB")
