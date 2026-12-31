@@ -558,3 +558,40 @@
     }
   }
 }
+
+/* UX1.3f: the preview is a readable inspection surface, not another action. */
+.app:not([data-contrast='high']) .language-workbench .order-preview-body {
+  color: #25372e;
+  background: #faf5e9;
+  border-top-color: #b6aa90;
+  border-radius: 0 0 6px 6px;
+  padding: 6px 12px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.app:not([data-contrast='high']) .language-workbench .order-preview-body small {
+  display: block;
+  color: #4b594b;
+  font-size: 11px;
+  border-top: 1px solid #b6aa90;
+  padding-top: 8px;
+}
+.app:not([data-contrast='high']) .language-workbench .order-preview-body .qol-warning {
+  color: #783c25;
+  background: #f3dfc5;
+  border-inline-start: 3px solid #a3713d;
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+.app:not([data-contrast='high']) .language-workbench .order-preview.ready summary > svg {
+  color: #a9d18f;
+}
+.app:not([data-contrast='high']) .language-workbench .order-preview.blocked summary > svg {
+  color: #e7bd7d;
+}
+@media (max-width: 860px) {
+  .app .language-workbench .order-preview-body {
+    max-height: min(30dvh, 220px);
+    overscroll-behavior: contain;
+  }
+}
