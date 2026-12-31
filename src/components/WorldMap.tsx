@@ -754,11 +754,40 @@ export function WorldMap({
     if (!canvas) return;
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
-      zoom(event.deltaY < 0 ? 0.3 : -0.3);
+      const bounds = canvas.getBoundingClientRect();
+      const size = renderSizeRef.current;
+      const fit = stateRef.current.tier >= 4 ? Math.min : Math.max;
+      const transform = getTransform();
+      const midpointX = event.clientX - bounds.left;
+      const midpointY = event.clientY - bounds.top;
+      const delta =
+        event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? size.height : 1);
+      const ratio = Math.exp(-clamp(delta, -240, 240) * 0.0025);
+      const next = anchoredPinchView(
+        {
+          distance: 100,
+          zoom: viewRef.current.zoom,
+          worldX: (midpointX - transform.x) / transform.scale / WORLD_X,
+          worldY: (midpointY - transform.y) / transform.scale / WORLD_Y,
+        },
+        { distance: 100 * ratio, midpointX, midpointY },
+        {
+          width: size.width,
+          height: size.height,
+          baseScale: fit(size.width / MAP_WIDTH, size.height / MAP_HEIGHT),
+          worldScaleX: WORLD_X,
+          worldScaleY: WORLD_Y,
+        },
+        minimumZoom(stateRef.current),
+      );
+      if (next) {
+        viewRef.current = next;
+        setView(next);
+      }
     };
     canvas.addEventListener('wheel', wheel, { passive: false });
     return () => canvas.removeEventListener('wheel', wheel);
-  }, [zoom]);
+  }, [getTransform]);
 
   useEffect(() => {
     const canvas = canvasRef.current,
