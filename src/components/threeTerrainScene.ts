@@ -295,6 +295,37 @@ export function createThreeTerrainScene(state: GameState) {
   grass.count = count;
   scene.add(grass);
 
+  // Decorative biome vegetation: no resource IDs, quantities or collision.
+  const shrubGeometry = new THREE.IcosahedronGeometry(0.45, 1);
+  const shrubMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
+  const shrubs = new THREE.InstancedMesh(shrubGeometry, shrubMaterial, 900);
+  const vegetationColors = {
+    forest: 0x526d3e, plain: 0x87965b, mountain: 0x777e58,
+    wetland: 0x587a4a, dryland: 0x9b925d, coast: 0x92986c,
+  };
+  let shrubCount = 0;
+  for (let i = 0; i < 900; i++) {
+    const x = terrain.home.x + (random() - 0.5) * 180;
+    const z = terrain.home.z + (random() - 0.5) * 180;
+    if (!isWorldPointRevealed(state, x, z) || Math.hypot(x - terrain.home.x, z - terrain.home.z) < 12) continue;
+    const sector = terrain.sectors.find((tile) =>
+      Math.abs(tile.center.x - x) < tile.size / 2 && Math.abs(tile.center.z - z) < tile.size / 2);
+    const biome = sector?.biome;
+    if (!biome || biome === 'sea' || biome === 'river') continue;
+    const density = biome === 'forest' ? 0.8 : biome === 'wetland' ? 0.65 : biome === 'plain' ? 0.3 : 0.18;
+    if (random() > density || noise(x * 0.13, z * 0.13) < 0.38) continue;
+    const tall = biome === 'wetland';
+    dummy.position.set(x, groundHeight(x, z) + (tall ? 0.35 : 0.16), z);
+    dummy.rotation.set(0, random() * Math.PI * 2, 0);
+    dummy.scale.set(tall ? 0.35 : 0.7 + random(), tall ? 1.8 : 0.4 + random() * 0.5, 0.6 + random() * 0.6);
+    dummy.updateMatrix();
+    shrubs.setMatrixAt(shrubCount, dummy.matrix);
+    shrubs.setColorAt(shrubCount, new THREE.Color(vegetationColors[biome]).multiplyScalar(0.8 + random() * 0.2));
+    shrubCount++;
+  }
+  shrubs.count = shrubCount;
+  scene.add(shrubs);
+
   // Small non-interactive forest-floor debris, distinct from collectible nodes.
   const debrisGeometry = new THREE.IcosahedronGeometry(0.13, 0);
   const debrisMaterial = new THREE.MeshStandardMaterial({ color: 0x82775c, roughness: 1 });
@@ -393,6 +424,7 @@ export function createThreeTerrainScene(state: GameState) {
       foliageSeason = calendar.season;
       grassMaterial.color.copy(grassTints[calendar.season]);
       grass.visible = calendar.season !== 3;
+      shrubMaterial.color.copy(leafTints[calendar.season]);
       for (const [color, material] of materials) {
         if (color === biomeColors.plain || color === biomeColors.forest)
           material.color.copy(seasonalTints[calendar.season]);
@@ -647,6 +679,9 @@ export function createThreeTerrainScene(state: GameState) {
       selectionGeometry.dispose();
       selectionMaterial.dispose();
       sun.shadow.dispose();
+      shrubs.dispose();
+      shrubGeometry.dispose();
+      shrubMaterial.dispose();
       debris.dispose();
       debrisGeometry.dispose();
       debrisMaterial.dispose();
