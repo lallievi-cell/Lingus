@@ -38,3 +38,12 @@ Parallel work: UX owns interface components/styles, world art owns map drawing/a
 ## Status
 
 Roadmap authored after static review of existing visual documentation. No fresh screenshots, benchmarks, runtime tests or implementation completed yet. V0.1 pending.
+
+## Q0 — Knowledge visibility gate (before UX1.5)
+
+- Treat Numero (O_08) as a reversible knowledge gate, not a permanent UI setting.
+- Audit visible text, accessible names, tooltips, summaries and numeric meters in the HUD, tribe, work teams, order previews, inventory and later civilization panels.
+- Test unknown, learned and forgotten states; keep qualitative information and existing exceptions defined by gameplay.
+- Never infer permission to expose a statistic from a visual redesign. Keep actual order acceptance distinct from draft readiness.
+- Inventory regression coverage extended for incoming quantities, capacity details and loss of Numero. Existing semantic readability and knowledge-access tests remain required.
+- Status: partial static review and test authoring only. Full browser audit and CI verification remain pending.

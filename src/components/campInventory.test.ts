@@ -282,5 +282,11 @@ describe('readable delivered camp stocks', () => {
     expect(early.replace(/<[^>]*>/g, '')).not.toMatch(/\d/);
     unlock(state, 'O_08');
     expect(render()).toContain('camp-inventory-quantity">2<');
+    expect(render()).toContain('In arrivo: 1');
+    expect(render()).toContain('camp-inventory-capacity-numbers');
+    state.words.O_08.retention = 0;
+    const forgotten = render();
+    expect(forgotten.replace(/<[^>]*>/g, '')).not.toMatch(/\d/);
+    expect(forgotten).not.toContain('camp-inventory-capacity-numbers');
   });
 });
