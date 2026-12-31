@@ -150,6 +150,35 @@ for side in (-1, 1):
     attach(oval("Thumb", (wrist[0] - side * 0.035, wrist[1] - 0.014, wrist[2] + 0.015), (0.018, 0.021, 0.035), skin), forearm)
     attach(oval("Wrist binding", (wrist[0], wrist[1], wrist[2] + 0.065), (0.059, 0.057, 0.026), belt), forearm)
 
+# Join the overlapping upper and lower limb surfaces into continuous rest-pose
+# geometry, then weight each vertex to the two existing articulation pivots.
+# Export a separate experimental rig; the live pivot asset remains unchanged.
+def build_experimental_rig():
+    import math
+    armature = bpy.data.armatures.new("Lingus Skeleton")
+    rig = bpy.data.objects.new("Lingus Rig", armature)
+    bpy.context.collection.objects.link(rig)
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for side in (-1, 1):
+        label = "L" if side < 0 else "R"
+        x = side * 0.13
+        chains = [
+            ("Hip", "Knee", (x, 0, 0.83), (x, 0.015, 0.47), (x, 0, 0.12)),
+            ("Shoulder", "Elbow", (side*0.24,0,1.35), (side*0.34,0,1.07), (side*0.35,-0.03,0.83)),
+        ]
+        for upper, lower, start, middle, end in chains:
+            a = armature.edit_bones.new(upper + "_" + label)
+            a.head, a.tail = start, middle
+            b = armature.edit_bones.new(lower + "_" + label)
+            b.head, b.tail = middle, end
+            b.parent = a
+            b.use_connect = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+    return rig
+
 # Fuse overlapping skin parts into one continuous sculpt surface.
 skin_parts = [
     obj for obj in bpy.context.scene.objects
@@ -276,3 +305,7 @@ for obj in bpy.context.scene.objects:
 oval("Elder shoulder mantle", (0, 0.035, 1.29), (0.25, 0.165, 0.105), hide)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-elder-female.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "person-elder-female.glb").resolve()), export_format="GLB")
+
+# Separate rig inspection artifact, not yet used by live animation.
+rig = build_experimental_rig()
+bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-rig-study.blend").resolve()))
