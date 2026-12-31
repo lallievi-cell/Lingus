@@ -9,6 +9,7 @@ const models = [
   ['Bambino', 'person-child.glb'],
   ['Uomo anziano', 'person-elder.glb'],
   ['Donna anziana', 'person-elder-female.glb'],
+  ['Rig scheletrico — sperimentale', 'person-rig-study.glb'],
 ] as const;
 
 export default function CharacterStudio() {
@@ -47,6 +48,8 @@ export default function CharacterStudio() {
     controls.minDistance = 1.2; controls.maxDistance = 7; controls.update();
     let disposed = false;
     let model: THREE.Group | null = null;
+    let skeletonHelper: THREE.SkeletonHelper | null = null;
+    const restRotations = new Map<string, THREE.Quaternion>();
     const release = (root: THREE.Object3D) => root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
         obj.geometry.dispose();
@@ -64,7 +67,14 @@ export default function CharacterStudio() {
           count += (obj.geometry.index?.count ?? obj.geometry.getAttribute('position').count) / 3;
         }
       });
-      scene.add(model); setTriangles(Math.round(count)); setStatus('');
+      model.traverse(obj => { if (obj instanceof THREE.Bone) restRotations.set(obj.name, obj.quaternion.clone()); });
+      scene.add(model);
+      if (selected === 5 && restRotations.size) {
+        skeletonHelper = new THREE.SkeletonHelper(model);
+        skeletonHelper.visible = new URLSearchParams(location.search).get('bones') === '1';
+        scene.add(skeletonHelper);
+      }
+      setTriangles(Math.round(count)); setStatus('');
     }).catch(() => { if (!disposed) setStatus('Asset non disponibile'); });
     const resize = () => {
       const w = Math.max(1, element.clientWidth), h = Math.max(1, element.clientHeight);
@@ -79,13 +89,17 @@ export default function CharacterStudio() {
         const work = actionRef.current === 'work' ? Math.sin(t * 5 + sign) : 0;
         for (const [joint, angle] of [['Hip', swing * .32], ['Knee', Math.max(0, -swing) * .4], ['Shoulder', -swing * .24 + work * .35], ['Elbow', actionRef.current === 'work' ? -.55 + work * .2 : -.05]] as const) {
           const pivot = model.getObjectByName(joint + '_' + side);
-          if (pivot) pivot.rotation.x = angle;
+          if (pivot) {
+            const rest = restRotations.get(pivot.name);
+            if (rest) pivot.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0), angle));
+            else pivot.rotation.x = angle;
+          }
         }
       }
       controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
-    return () => { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); release(scene); renderer.dispose(); renderer.domElement.remove(); };
+    return () => { disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose(); skeletonHelper?.dispose(); release(scene); renderer.dispose(); renderer.domElement.remove(); };
   }, [selected]);
   return <main style={{height:'100dvh',display:'flex',flexDirection:'column',background:'#17241e',color:'#eee7d8',padding:12,boxSizing:'border-box'}}>
     <header style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
