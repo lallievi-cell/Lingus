@@ -54,7 +54,7 @@ export default function CharacterStudio() {
       }
     });
     setStatus('Caricamento…');
-    new GLTFLoader().loadAsync(new URL('art/3d/' + models[selected][1] + '?v=188b0de', document.baseURI).href).then(gltf => {
+    new GLTFLoader().loadAsync(new URL('art/3d/' + models[selected][1] + '?v=e5593ee', document.baseURI).href).then(gltf => {
       if (disposed) { release(gltf.scene); return; }
       model = gltf.scene;
       let count = 0;
