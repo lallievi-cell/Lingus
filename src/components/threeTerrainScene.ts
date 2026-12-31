@@ -122,6 +122,8 @@ export function createThreeTerrainScene(state: GameState) {
   ) as Record<keyof typeof biomeColors, THREE.Color[]>;
   const groundMeshes: THREE.Mesh[] = [];
   const unknownTint = new THREE.Color(0x26332e);
+  const fogClock = { value: 0 };
+  const fogTint = { value: new THREE.Color(0x26332e) };
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
@@ -159,6 +161,22 @@ export function createThreeTerrainScene(state: GameState) {
         };
         material.customProgramCacheKey = () => river ? 'lingus-river-v1' : 'lingus-sea-v1';
         waterMaterials.push(material);
+      }
+      if (sector.biome === null) {
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms.fogClock = fogClock;
+          shader.uniforms.fogTint = fogTint;
+          shader.vertexShader = 'varying vec3 veilWorld;\n' + shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\nveilWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
+          shader.fragmentShader = 'uniform float fogClock; uniform vec3 fogTint; varying vec3 veilWorld;\n' + shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            float veil = sin(veilWorld.x * 0.045 + sin(veilWorld.z * 0.031) * 2.0 + fogClock * 0.15);
+            float drift = cos(veilWorld.z * 0.057 - fogClock * 0.11 + veilWorld.x * 0.021);
+            diffuseColor.rgb = fogTint * (0.85 + 0.075 * veil + 0.075 * drift);
+          `);
+        };
+        material.customProgramCacheKey = () => 'lingus-unknown-veil-v1';
       }
       materials.set(color, material);
     }
@@ -477,9 +495,9 @@ export function createThreeTerrainScene(state: GameState) {
     bundles.set(unit.id, bundle);
   }
   const skyDay = new THREE.Color(0xbcc9b9);
-  const skyDusk = new THREE.Color(0xc39577);
+  const skyDusk = new THREE.Color(0xe4a17c);
   const skyNight = new THREE.Color(0x26374c);
-  const warmLight = new THREE.Color(0xffb477);
+  const warmLight = new THREE.Color(0xffbd82);
   const daylight = new THREE.Color(0xffefd7);
   const moonlight = new THREE.Color(0x91b3e8);
   const seasonalTints = [0xffffff, 0xffefd2, 0xe9c69c, 0xc3d1de].map((value) => new THREE.Color(value));
@@ -625,6 +643,7 @@ export function createThreeTerrainScene(state: GameState) {
       sparkPositions.needsUpdate = true;
     }
     windUniform.value = windTime;
+    fogClock.value = windTime;
     waterTime.value = windTime;
     waterWind.value = windStrength;
     windPower.value = windStrength;
@@ -677,13 +696,14 @@ export function createThreeTerrainScene(state: GameState) {
     if (blizzard) sky.lerp(blizzardSky, 0.68);
     if (drought) sky.lerp(droughtSky, 0.35);
     (scene.background as THREE.Color).copy(sky);
+    fogTint.value.copy(unknownTint).lerp(sky, 0.28);
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(sky);
-      scene.fog.density = blizzard ? 0.023 : storm ? 0.012 : drought ? 0.006 : calendar.season === 3 ? 0.004 : 0.0025;
+      scene.fog.density = blizzard ? 0.012 : storm ? 0.007 : drought ? 0.006 : calendar.season === 3 ? 0.004 : 0.0025;
     }
-    hemisphere.intensity = 0.55 + daylightFactor * 0.8;
+    hemisphere.intensity = 0.85 + daylightFactor * 0.65;
     hemisphere.color.copy(moonlight).lerp(daylight, Math.max(daylightFactor, twilight * 0.4));
-    sun.intensity = 0.18 + daylightFactor * 1.8 + edge * 0.35;
+    sun.intensity = 0.32 + daylightFactor * 1.65 + edge * 0.85;
     sun.color.copy(calendar.isNight ? moonlight : warmLight).lerp(daylight, daylightFactor);
     if (storm || blizzard) {
       sun.intensity *= 0.42;
