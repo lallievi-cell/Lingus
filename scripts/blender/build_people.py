@@ -1,4 +1,4 @@
-"""Static humanoid study; rigging and animation are separate production tasks."""
+"""Prototype humanoid with articulated limb pivots for runtime locomotion."""
 from pathlib import Path
 import bpy
 from mathutils import Vector
@@ -41,6 +41,7 @@ def limb(name, start, end, width, mat):
     obj = oval(name, (Vector(start) + Vector(end)) / 2, (width, width, delta.length / 2 + width * 0.35), mat)
     obj.rotation_mode = "QUATERNION"
     obj.rotation_quaternion = delta.to_track_quat("Z", "Y")
+    return obj
 
 
 # Tailored tunic with a continuous tapered cross section.
@@ -98,22 +99,44 @@ thread = material("Hide stitching", (0.55, 0.39, 0.22))
 for i in range(7):
     oval("Tunic stitch", (0.12, -0.135, 0.99 + i * 0.045), (0.012, 0.012, 0.016), thread)
 limb("Shoulder strap", (-0.19, -0.12, 1.36), (0.15, -0.16, 0.96), 0.045, belt)
+def pivot(name, location, parent=None):
+    obj = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(obj)
+    obj.location = location
+    if parent:
+        attach(obj, parent)
+    return obj
+
+
+def attach(obj, parent):
+    bpy.context.view_layer.update()
+    world = obj.matrix_world.copy()
+    obj.parent = parent
+    obj.matrix_world = world
+
+
 for side in (-1, 1):
+    label = "L" if side < 0 else "R"
     x = side * 0.13
-    limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin)
-    limb("Calf", (x, 0.015, 0.47), (x, 0, 0.12), 0.075, skin)
-    oval("Foot", (x, -0.06, 0.075), (0.078, 0.135, 0.075), skin)
+    hip = pivot("Hip_" + label, (x, 0, 0.83))
+    knee = pivot("Knee_" + label, (x, 0.015, 0.47), hip)
+    attach(limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin), hip)
+    attach(limb("Calf", (x, 0.015, 0.47), (x, 0, 0.12), 0.075, skin), knee)
+    attach(oval("Foot", (x, -0.06, 0.075), (0.078, 0.135, 0.075), skin), knee)
     shoulder = (side * 0.24, 0, 1.35)
     elbow = (side * 0.34, 0, 1.07)
     wrist = (side * 0.35, -0.03, 0.83)
-    limb("Upper arm", shoulder, elbow, 0.075, skin)
-    limb("Forearm", elbow, wrist, 0.06, skin)
-    oval("Hand", wrist, (0.047, 0.033, 0.075), skin)
+    arm = pivot("Shoulder_" + label, shoulder)
+    forearm = pivot("Elbow_" + label, elbow, arm)
+    attach(limb("Upper arm", shoulder, elbow, 0.075, skin), arm)
+    attach(limb("Forearm", elbow, wrist, 0.06, skin), forearm)
+    attach(oval("Hand", wrist, (0.047, 0.033, 0.075), skin), forearm)
 
 # Fuse overlapping skin parts into one continuous sculpt surface.
 skin_parts = [
     obj for obj in bpy.context.scene.objects
     if obj.type == "MESH" and obj.data.materials and obj.data.materials[0] == skin
+    and obj.parent is None
     and not obj.name.startswith(("Nose", "Ear"))
 ]
 bpy.ops.object.select_all(action="DESELECT")
