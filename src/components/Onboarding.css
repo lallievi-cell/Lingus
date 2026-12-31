@@ -569,3 +569,71 @@
     font-size: 26px;
   }
 }
+
+/* UX1.1d: preserve a useful cover in portrait and short landscape viewports. */
+.app .modal.welcome-modal {
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.opening-cover {
+  isolation: isolate;
+}
+.app .modal.welcome-modal .opening-setup :is(.mode-picker, .map-picker-options) button:focus-visible {
+  outline: 2px solid var(--opening-ink);
+  outline-offset: 2px;
+}
+@media (max-width: 740px) {
+  .app .modal.welcome-modal .modal-toolbar {
+    min-height: 54px;
+    padding: 5px 10px 5px 14px;
+  }
+  .opening-cover {
+    min-height: clamp(136px, 26svh, 190px);
+    padding: 12px 16px;
+  }
+  .app .modal.welcome-modal .opening-words li {
+    min-height: 48px;
+    padding: 7px 3px;
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 600px) {
+  .app .modal.welcome-modal {
+    max-width: 55rem;
+  }
+  .opening-layout {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  }
+  .opening-cover {
+    min-height: 13rem;
+    padding: 16px;
+  }
+  .app .modal.welcome-modal .opening-cover h2 {
+    font-size: 38px;
+  }
+  .opening-setup {
+    padding: 12px 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .opening-brand,
+  .opening-cover h2,
+  .opening-cover p {
+    animation: opening-reveal 260ms ease-out both;
+  }
+  .opening-cover h2 {
+    animation-delay: 50ms;
+  }
+  .opening-cover p {
+    animation-delay: 90ms;
+  }
+  @keyframes opening-reveal {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
