@@ -1148,7 +1148,7 @@ export function createThreeTerrainScene(state: GameState) {
   };
   const treeLoader = new GLTFLoader();
   const treesReady = Promise.all([
-    treeLoader.loadAsync(new URL('art/3d/tree-prototype.glb?v=289039c', document.baseURI).href),
+    treeLoader.loadAsync(new URL('art/3d/tree-prototype.glb?v=00216a5', document.baseURI).href),
     treeLoader.loadAsync(new URL('art/3d/tree-conifer.glb?v=289039c', document.baseURI).href).catch(() => null),
   ]).then(([{ scene: model }, conifer]) => {
       if (disposed || trees.length === 0) {
