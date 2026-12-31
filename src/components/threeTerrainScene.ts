@@ -101,6 +101,9 @@ export function createThreeTerrainScene(state: GameState) {
   groundDetail.minFilter = THREE.LinearMipmapLinearFilter;
   groundDetail.generateMipmaps = true;
   groundDetail.needsUpdate = true;
+  const waterTime = { value: 0 };
+  const waterWind = { value: 0.18 };
+  const waterMaterials: THREE.MeshStandardMaterial[] = [];
   const materials = new Map<number, THREE.MeshStandardMaterial>();
   const earth = new THREE.Color(0xa58b64);
   const tint = new THREE.Color();
@@ -131,6 +134,31 @@ export function createThreeTerrainScene(state: GameState) {
         bumpScale: sector.biome === 'mountain' ? 0.13 : sector.biome === 'coast' ? 0.025 : 0.045,
 
       });
+      if (sector.biome === 'river' || sector.biome === 'sea') {
+        const river = sector.biome === 'river';
+        material.roughness = river ? 0.3 : 0.18;
+        material.metalness = 0.12;
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms.waterTime = waterTime;
+          shader.uniforms.waterWind = waterWind;
+          shader.vertexShader = 'varying vec3 waterWorld;\n' + shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\nwaterWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
+          shader.fragmentShader = 'uniform float waterTime; uniform float waterWind; varying vec3 waterWorld;\n' + shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+            float waveA = sin(waterWorld.x * ${river ? '1.6' : '0.55'} + waterWorld.z * 0.32 - waterTime * 1.6);
+            float waveB = sin(waterWorld.z * 0.83 - waterWorld.x * 0.37 + waterTime * 0.9);
+            float ripple = waveA * waveB;
+            diffuseColor.rgb *= 1.0 + ripple * (0.055 + waterWind * 0.045);
+            diffuseColor.rgb += vec3(0.13, 0.17, 0.18) * pow(max(0.0, ripple), 8.0) * (0.3 + waterWind * 0.3);
+          `);
+          shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+            normal = normalize(normal + vec3(cos(waterWorld.x * 1.3 - waterTime * 1.6), sin(waterWorld.z * 0.8 + waterTime), 0.0) * (0.035 + waterWind * 0.04));
+          `);
+        };
+        material.customProgramCacheKey = () => river ? 'lingus-river-v1' : 'lingus-sea-v1';
+        waterMaterials.push(material);
+      }
       materials.set(color, material);
     }
     const tileGeometry = geometry.clone();
@@ -443,13 +471,15 @@ export function createThreeTerrainScene(state: GameState) {
   const animateWeather = (dt: number) => {
     windTime += Math.min(dt, 0.1);
     windUniform.value = windTime;
+    waterTime.value = windTime;
+    waterWind.value = windStrength;
     windPower.value = windStrength;
     for (let i = 0; i < trees.length; i++) {
       const anchor = trees[i].anchor;
       anchor.rotation.z = Math.sin(windTime * 1.2 + i * 1.7) * windStrength * 0.015;
       anchor.rotation.x = Math.cos(windTime * 0.9 + i * 1.3) * windStrength * 0.009;
     }
-    if (!rain.visible && !snow.visible) return grass.visible || trees.length > 0;
+    if (!rain.visible && !snow.visible) return grass.visible || trees.length > 0 || waterMaterials.length > 0;
     weatherTime += Math.min(dt, 0.1);
     const centerX = terrain.home.x;
     const centerZ = terrain.home.z;
