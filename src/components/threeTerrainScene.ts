@@ -504,7 +504,11 @@ export function createThreeTerrainScene(state: GameState) {
   const flameGeometry = new THREE.ConeGeometry(0.23, 0.65, 8);
   const flameMaterial = new THREE.MeshBasicMaterial({ color: 0xff9b38, transparent: true, opacity: 0.86 });
   const emberMaterial = new THREE.MeshBasicMaterial({ color: 0xffe6a1 });
-  const fires = new Map<string, { root: THREE.Group; flame: THREE.Mesh; light: THREE.PointLight }>();
+  const smokeMaterial = new THREE.PointsMaterial({ color: 0x9b9d96, size: 0.3, transparent: true, opacity: 0.24, depthWrite: false });
+  const sparkMaterial = new THREE.PointsMaterial({ color: 0xffc26a, size: 0.055, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending });
+  const logGeometry = new THREE.CylinderGeometry(0.09, 0.12, 0.85, 7);
+  const logMaterial = new THREE.MeshStandardMaterial({ color: 0x503b2b, roughness: 1 });
+  const fires = new Map<string, { root: THREE.Group; flame: THREE.Mesh; light: THREE.PointLight; smoke: THREE.Points; sparks: THREE.Points }>();
   const updateFires = (next: GameState) => {
     const visible = next.buildings.filter((building) => building.kind === 'campfire' &&
       building.hp > 0 && building.completed !== false && isWorldPointRevealed(next, building.x, building.y));
@@ -519,6 +523,23 @@ export function createThreeTerrainScene(state: GameState) {
           stone.position.set(Math.cos(angle) * 0.65, 0.12, Math.sin(angle) * 0.65);
           root.add(stone);
         }
+        for (let i = 0; i < 3; i++) {
+          const log = new THREE.Mesh(logGeometry, logMaterial);
+          log.rotation.z = Math.PI / 2;
+          log.rotation.y = i * Math.PI / 3;
+          log.position.y = 0.12 + i * 0.035;
+          root.add(log);
+        }
+        const smokeGeometry = new THREE.BufferGeometry();
+        smokeGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(24 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+        const smoke = new THREE.Points(smokeGeometry, smokeMaterial);
+        smoke.frustumCulled = false;
+        root.add(smoke);
+        const sparkGeometry = new THREE.BufferGeometry();
+        sparkGeometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3).setUsage(THREE.DynamicDrawUsage));
+        const sparks = new THREE.Points(sparkGeometry, sparkMaterial);
+        sparks.frustumCulled = false;
+        root.add(sparks);
         const flame = new THREE.Mesh(flameGeometry, flameMaterial);
         flame.position.y = 0.38;
         const core = new THREE.Mesh(flameGeometry, emberMaterial);
@@ -530,12 +551,14 @@ export function createThreeTerrainScene(state: GameState) {
         light.position.y = 0.8;
         root.add(light);
         fireGroup.add(root);
-        fire = { root, flame, light };
+        fire = { root, flame, light, smoke, sparks };
         fires.set(building.id, fire);
       }
       fire.root.visible = true;
       fire.flame.visible = building.active;
       fire.light.visible = building.active;
+      fire.smoke.visible = building.active;
+      fire.sparks.visible = building.active;
     }
     const ids = new Set(visible.map((building) => building.id));
     for (const [id, fire] of fires) if (!ids.has(id)) fire.root.visible = false;
@@ -566,6 +589,20 @@ export function createThreeTerrainScene(state: GameState) {
       fire.flame.scale.set(1 - flicker * 0.4, 1 + flicker, 1 - flicker * 0.4);
       fire.flame.rotation.z = Math.sin(windTime * 5) * 0.08;
       fire.light.intensity = 8 + flicker * 9;
+      const smokePositions = fire.smoke.geometry.getAttribute('position');
+      for (let i = 0; i < smokePositions.count; i++) {
+        const age = (windTime * 0.45 + i / smokePositions.count) % 1;
+        smokePositions.setXYZ(i, age * windStrength * 1.8 + Math.sin(i * 2.4 + windTime) * age * 0.4,
+          0.65 + age * 3.2, Math.cos(i * 1.7 + windTime * 0.6) * age * 0.5);
+      }
+      smokePositions.needsUpdate = true;
+      const sparkPositions = fire.sparks.geometry.getAttribute('position');
+      for (let i = 0; i < sparkPositions.count; i++) {
+        const age = (windTime * (0.65 + hash(i, 8) * 0.4) + i / sparkPositions.count) % 1;
+        sparkPositions.setXYZ(i, Math.sin(i * 2.4) * age * 0.4 + age * windStrength * 0.5,
+          0.4 + age * 1.8, Math.cos(i * 2.4) * age * 0.4);
+      }
+      sparkPositions.needsUpdate = true;
     }
     windUniform.value = windTime;
     waterTime.value = windTime;
@@ -896,6 +933,14 @@ export function createThreeTerrainScene(state: GameState) {
       rainMaterial.dispose();
       snowGeometry.dispose();
       snowMaterial.dispose();
+      for (const fire of fires.values()) {
+        fire.smoke.geometry.dispose();
+        fire.sparks.geometry.dispose();
+      }
+      smokeMaterial.dispose();
+      sparkMaterial.dispose();
+      logGeometry.dispose();
+      logMaterial.dispose();
       fireStoneGeometry.dispose();
       fireStoneMaterial.dispose();
       flameGeometry.dispose();
