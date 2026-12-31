@@ -4,7 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GameState, Target } from '../game/types';
 import { createThreeTerrainScene } from './threeTerrainScene';
 
-export function ThreeTerrainPreview({ state, onSelect }: { state: GameState; onSelect?: (target: Target) => void }) {
+export function ThreeTerrainPreview({ state, onSelect, selectedTarget }: { state: GameState; onSelect?: (target: Target) => void; selectedTarget?: Target | null }) {
   const latest = useRef({ state, onSelect });
   useEffect(() => { latest.current = { state, onSelect }; }, [state, onSelect]);
   const host = useRef<HTMLDivElement>(null);
@@ -14,8 +14,9 @@ export function ThreeTerrainPreview({ state, onSelect }: { state: GameState; onS
 
   useEffect(() => {
     liveScene.current?.updateUnits(state);
+    liveScene.current?.updateSelection(selectedTarget ?? null, state);
     redraw.current?.();
-  }, [state]);
+  }, [state, selectedTarget]);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {

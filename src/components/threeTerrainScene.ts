@@ -288,6 +288,15 @@ export function createThreeTerrainScene(state: GameState) {
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
 
+  const selectionGeometry = new THREE.RingGeometry(0.85, 1, 48);
+  selectionGeometry.rotateX(-Math.PI / 2);
+  const selectionMaterial = new THREE.MeshBasicMaterial({
+    color: 0xe7bd7d, transparent: true, opacity: 0.95,
+    depthWrite: false, side: THREE.DoubleSide,
+  });
+  const selection = new THREE.Mesh(selectionGeometry, selectionMaterial);
+  selection.visible = false;
+  scene.add(selection);
   let disposed = false;
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
@@ -398,6 +407,17 @@ export function createThreeTerrainScene(state: GameState) {
         return { type: 'point', x: ground.point.x, y: ground.point.z };
       return null;
     },
+    updateSelection(target: Target | null, next: GameState) {
+      selection.visible = false;
+      if (!target) return;
+      const item = target.type === 'unit' ? next.units.find((unit) => unit.id === target.id)
+        : target.type === 'entity' ? next.entities.find((entity) => entity.id === target.id)
+        : target.type === 'point' ? target : undefined;
+      if (!item || !isWorldPointRevealed(next, item.x, item.y)) return;
+      selection.position.set(item.x, groundHeight(item.x, item.y) + 0.08, item.y);
+      selection.scale.setScalar(target.type === 'entity' ? 2.2 : 1.15);
+      selection.visible = true;
+    },
     updateUnits(next: GameState) {
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
       for (const [id, mesh] of resourceMeshes) {
@@ -421,6 +441,8 @@ export function createThreeTerrainScene(state: GameState) {
       });
       geometry.dispose();
       groundDetail.dispose();
+      selectionGeometry.dispose();
+      selectionMaterial.dispose();
       sun.shadow.dispose();
       debris.dispose();
       debrisGeometry.dispose();
