@@ -251,6 +251,34 @@ export function createThreeTerrainScene(state: GameState) {
   grass.count = count;
   scene.add(grass);
 
+  // Small non-interactive forest-floor debris, distinct from collectible nodes.
+  const debrisGeometry = new THREE.IcosahedronGeometry(0.13, 0);
+  const debrisMaterial = new THREE.MeshStandardMaterial({ color: 0x82775c, roughness: 1 });
+  const debris = new THREE.InstancedMesh(debrisGeometry, debrisMaterial, 420);
+  let debrisCount = 0;
+  for (let i = 0; i < 420; i++) {
+    const x = terrain.home.x + (random() - 0.5) * 92;
+    const z = terrain.home.z + (random() - 0.5) * 92;
+    if (!isWorldPointRevealed(state, x, z)) continue;
+    if (Math.hypot(x - terrain.home.x, z - terrain.home.z) < 7) continue;
+    const sector = terrain.sectors.find(
+      (tile) =>
+        Math.abs(tile.center.x - x) < tile.size / 2 &&
+        Math.abs(tile.center.z - z) < tile.size / 2,
+    );
+    if (sector?.biome !== 'plain' && sector?.biome !== 'forest') continue;
+    if (noise(x * 0.15, z * 0.15) < 0.48) continue;
+    dummy.position.set(x, groundHeight(x, z) + 0.035, z);
+    dummy.rotation.set(0, random() * Math.PI * 2, 0);
+    dummy.scale.set(0.7 + random() * 1.4, 0.25 + random() * 0.3, 0.5 + random());
+    dummy.updateMatrix();
+    debris.setMatrixAt(debrisCount, dummy.matrix);
+    debris.setColorAt(debrisCount, new THREE.Color().setScalar(0.65 + random() * 0.35));
+    debrisCount++;
+  }
+  debris.count = debrisCount;
+  scene.add(debris);
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, terrain.size * 4);
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
@@ -339,6 +367,9 @@ export function createThreeTerrainScene(state: GameState) {
       geometry.dispose();
       groundDetail.dispose();
       sun.shadow.dispose();
+      debris.dispose();
+      debrisGeometry.dispose();
+      debrisMaterial.dispose();
       grass.dispose();
       grassGeometry.dispose();
       grassMaterial.dispose();
