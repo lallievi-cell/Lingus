@@ -847,3 +847,43 @@
       border-color 120ms ease-out;
   }
 }
+
+/* UX1.2d: contextual inspection shares the field HUD's material hierarchy. */
+.app:not([data-contrast='high']) .lingus-world__target-card {
+  border-radius: 9px;
+  border-color: var(--surface-edge);
+  box-shadow: 0 6px 18px #17251f45;
+}
+.app:not([data-contrast='high']) .lingus-world__target-heading {
+  background: var(--hud-surface);
+  color: var(--hud-ink);
+  border-bottom-color: var(--hud-line);
+  border-radius: 8px 8px 0 0;
+}
+.app:not([data-contrast='high']) .lingus-world__target-stage {
+  color: var(--hud-muted);
+}
+.app:not([data-contrast='high']) .lingus-world__target-heading > .map-target-emblem {
+  color: var(--material-accent);
+  background: #ffffff0a;
+  border-radius: 6px;
+}
+.app:not([data-contrast='high']) .lingus-world__target-guidance {
+  border-inline-start-color: #a3713d;
+}
+.app:not([data-contrast='high']) .map-target-choices {
+  background: var(--surface-paper);
+  color: var(--surface-ink);
+  border-color: var(--surface-edge);
+}
+.app .map-target-choice-list button {
+  min-height: 44px;
+}
+.app .map-target-choice-list button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.app:not([data-contrast='high']) .map-target-choice-list button:hover {
+  border-color: #a3713d;
+  background: #eee3c9;
+}
