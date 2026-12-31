@@ -757,7 +757,7 @@ export function createThreeTerrainScene(state: GameState) {
     });
   };
   const treesReady = new GLTFLoader()
-    .loadAsync(new URL('art/3d/tree-prototype.glb', document.baseURI).href)
+    .loadAsync(new URL('art/3d/tree-prototype.glb?v=e3a47cd', document.baseURI).href)
     .then(({ scene: model }) => {
       if (disposed || trees.length === 0) {
         disposeModel(model);
@@ -777,7 +777,7 @@ export function createThreeTerrainScene(state: GameState) {
             }
           }
         });
-        tree.scale.setScalar(0.9 + (index % 5) * 0.06);
+        tree.scale.set(0.78 + hash(index, 71) * 0.42, 0.82 + hash(index, 73) * 0.38, 0.8 + hash(index, 79) * 0.4);
         anchor.remove(fallback);
         anchor.add(tree);
       });
