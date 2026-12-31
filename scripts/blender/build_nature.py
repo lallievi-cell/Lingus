@@ -45,17 +45,35 @@ def branch(start, end, radius, tip):
         face.use_smooth = True
 
 
-branch((0, 0, 0), (0.15, 0.1, 4.7), 0.42, 0.15)
-for i in range(7):
+# Curved tapered trunk with buttress roots and secondary branching.
+trunk = [(0, 0, 0), (0.08, -0.05, 1.1), (-0.12, 0.06, 2.4), (0.16, 0.12, 3.6), (0.32, 0.03, 4.9)]
+radii = [0.48, 0.33, 0.25, 0.17, 0.055]
+for i in range(len(trunk) - 1):
+    branch(trunk[i], trunk[i + 1], radii[i], radii[i + 1])
+for i in range(6):
     angle = i * 2.39996
-    start = (0.08, 0.05, 2.1 + i * 0.25)
-    end = (math.cos(angle) * 1.65, math.sin(angle) * 1.65, 4.2 + i * 0.2)
-    branch(start, end, 0.15, 0.035)
+    branch((0, 0, 0.28), (math.cos(angle) * 0.95, math.sin(angle) * 0.95, 0.035), 0.18, 0.025)
+
+# Asymmetric crown, composed of irregular lobes rather than identical spheres.
+for i in range(9):
+    angle = i * 2.39996 + random.uniform(-0.2, 0.2)
+    reach = random.uniform(1.25, 2.3)
+    start = Vector(trunk[2 if i < 5 else 3])
+    elbow = start + Vector((math.cos(angle) * reach * 0.52, math.sin(angle) * reach * 0.52, 0.7))
+    end = Vector((math.cos(angle) * reach, math.sin(angle) * reach, 4.1 + i * 0.16))
+    branch(start, elbow, 0.13, 0.085)
+    branch(elbow, end, 0.085, 0.025)
     for j in range(3):
-        center = Vector(end) + Vector((random.uniform(-0.7, 0.7), random.uniform(-0.7, 0.7), random.uniform(0.0, 0.8)))
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=center)
+        twig_angle = angle + (j - 1) * 0.85
+        tip = end + Vector((math.cos(twig_angle) * 0.65, math.sin(twig_angle) * 0.65, random.uniform(0.25, 0.8)))
+        branch(end, tip, 0.035, 0.008)
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=tip)
         obj = bpy.context.object
-        obj.scale = (random.uniform(0.9, 1.4), random.uniform(0.9, 1.4), random.uniform(0.8, 1.2))
+        obj.name = "Irregular canopy"
+        for vertex in obj.data.vertices:
+            vertex.co *= random.uniform(0.78, 1.18)
+        obj.scale = (random.uniform(0.65, 1.15), random.uniform(0.7, 1.25), random.uniform(0.5, 0.85))
+        obj.rotation_euler.z = random.uniform(0, math.tau)
         obj.data.materials.append(leaves[(i + j) % len(leaves)])
         for face in obj.data.polygons:
             face.use_smooth = True
