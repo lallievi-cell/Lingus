@@ -121,6 +121,7 @@ export function createThreeTerrainScene(state: GameState) {
     Object.entries(biomePalette).map(([key, pair]) => [key, pair.map((value) => new THREE.Color(value))]),
   ) as Record<keyof typeof biomeColors, THREE.Color[]>;
   const groundMeshes: THREE.Mesh[] = [];
+  const unknownTint = new THREE.Color(0x26332e);
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
@@ -182,6 +183,25 @@ export function createThreeTerrainScene(state: GameState) {
         colors.set([tint.r, tint.g, tint.b], i * 3);
       } else {
         colors.set([1, 1, 1], i * 3);
+      }
+    }
+    if (sector.biome !== null) {
+      const neighbors = terrain.sectors.filter((tile) => tile.biome === null &&
+        Math.abs(tile.center.x - sector.center.x) <= sector.size * 1.01 &&
+        Math.abs(tile.center.z - sector.center.z) <= sector.size * 1.01);
+      for (let i = 0; i < vertices.count; i++) {
+        const x = sector.center.x + vertices.getX(i) * sector.size;
+        const z = sector.center.z + vertices.getZ(i) * sector.size;
+        let edge = 0;
+        for (const tile of neighbors) {
+          const dx = Math.max(0, Math.abs(x - tile.center.x) - tile.size / 2);
+          const dz = Math.max(0, Math.abs(z - tile.center.z) - tile.size / 2);
+          const distance = Math.hypot(dx, dz);
+          const width = 8 + noise(x * 0.18, z * 0.18) * 7;
+          edge = Math.max(edge, 1 - THREE.MathUtils.smoothstep(distance, 0, width));
+        }
+        tint.fromArray(colors, i * 3).lerp(unknownTint, edge);
+        colors.set([tint.r, tint.g, tint.b], i * 3);
       }
     }
     tileGeometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
