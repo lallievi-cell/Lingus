@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -39,6 +39,11 @@ import {
   Zap,
 } from 'lucide-react';
 import { WorldMap } from './components/WorldMap';
+const LiveThreeMap = lazy(() =>
+  import('./components/ThreeTerrainPreview').then((module) => ({
+    default: module.ThreeTerrainPreview,
+  })),
+);
 import { MapTargetEmblem } from './components/MapTargetEmblem';
 import { mapOrderFeedback, type MapOrderFeedback } from './components/mapOrderFeedback';
 import { WorldAtlas, worldRegionLabel } from './components/WorldAtlas';
@@ -229,6 +234,8 @@ function App() {
     () => initialSave.game ?? createGame(freshMapSeed(), 'guided', 'random', REGION_WORLD_SIZE),
   );
   const [mapSession, setMapSession] = useState(0);
+  const [showLiveThree, setShowLiveThree] = useState(false);
+  const allowLiveThree = new URLSearchParams(window.location.search).get('live3d') === '1';
   const [panel, setPanel] = useState<Panel>(() =>
     initialSave.issue ? 'recovery' : game.started ? null : 'welcome',
   );
@@ -2094,6 +2101,20 @@ function App() {
             )}
           </div>
           <div className="map-frame">
+            {allowLiveThree && (
+              <button
+                type="button"
+                onClick={() => setShowLiveThree((value) => !value)}
+                style={{ position: 'absolute', top: 8, left: 8, zIndex: 20 }}
+              >
+                {showLiveThree ? 'Torna alla mappa 2D' : 'Osserva la valle in 3D'}
+              </button>
+            )}
+            {allowLiveThree && showLiveThree ? (
+              <Suspense fallback={<p>Caricamento valle 3D…</p>}>
+                <LiveThreeMap key={mapRegionKey} state={game} />
+              </Suspense>
+            ) : (
             <WorldMap
               key={mapRegionKey}
               state={game}
@@ -2148,6 +2169,7 @@ function App() {
                 if (spark) openSpark(spark);
               }}
             />
+            )}
             {hasWord(game, 'C_01') && !(mobile && mobileTargetDetailsOpen) && (
               <div className="day-cycle" data-night={season.isNight || undefined}>
                 <span className="cycle-emblem" aria-hidden="true">
