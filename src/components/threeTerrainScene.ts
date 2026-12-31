@@ -281,7 +281,7 @@ export function createThreeTerrainScene(state: GameState) {
           positions.setY(i, positions.getY(i)+0.08);
         }
         frontier.setAttribute('frontierAlpha',new THREE.BufferAttribute(alpha,1));
-        const veil = new THREE.MeshStandardMaterial({color:0xbcc9b9, transparent:true, depthWrite:false, roughness:1, fog:false, emissive:0xbcc9b9, emissiveIntensity:0.65});
+        const veil = new THREE.MeshStandardMaterial({color:0xbcc9b9, transparent:true, depthWrite:false, roughness:1, fog:false, emissive:0xbcc9b9, emissiveIntensity:0.12});
         veil.onBeforeCompile = shader => {
           shader.vertexShader = 'attribute float frontierAlpha; varying float vFrontierAlpha;\n'+shader.vertexShader;
           shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFrontierAlpha = frontierAlpha;');
@@ -1087,8 +1087,8 @@ export function createThreeTerrainScene(state: GameState) {
     skyUniforms.horizon.value.copy(sky);
     skyUniforms.zenith.value.copy(skyNight).lerp(new THREE.Color(0x729ab8), daylightFactor).lerp(sky, storm || blizzard ? 0.85 : 0.18);
     skyUniforms.cloudAmount.value = blizzard ? 0.95 : storm ? 0.9 : drought ? 0.12 : 0.38;
-    frontierBackground.material.color.copy(sky);
-    for (const material of frontierMaterials) { material.color.copy(sky); material.emissive.copy(sky); }
+    frontierBackground.material.color.copy(unknownTint).lerp(sky, 0.12);
+    for (const material of frontierMaterials) { material.color.copy(unknownTint).lerp(sky, 0.12); material.emissive.copy(unknownTint); }
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(sky);
       scene.fog.density = blizzard ? 0.0055 : storm ? 0.0035 : drought ? 0.0025 : calendar.season === 3 ? 0.0016 : 0.0011;
@@ -1197,7 +1197,8 @@ export function createThreeTerrainScene(state: GameState) {
         // Keep the original cheap procedural tree as a distant LOD.
         const lod = new THREE.LOD();
         lod.addLevel(tree, 0, 0.12);
-        lod.addLevel(fallback, 65, 0.12);
+        // Preserve the detailed silhouette at all currently reachable camera distances.
+        lod.addLevel(fallback, 340, 0.12);
         anchor.add(lod);
       });
       applyFoliage();
