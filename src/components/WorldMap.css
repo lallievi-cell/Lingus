@@ -810,7 +810,9 @@
 .app:not([data-contrast='high']) .lingus-world__minimap {
   background: var(--hud-surface);
   border-color: var(--hud-line);
-  box-shadow: inset 0 1px #ffffff12, 0 4px 14px #101e1838;
+  box-shadow:
+    inset 0 1px #ffffff12,
+    0 4px 14px #101e1838;
 }
 .app:not([data-contrast='high']) .lingus-world__minimap canvas {
   border-color: #e7bd7d55;

@@ -2752,10 +2752,7 @@ function App() {
               : undefined
           }
           compactStatus={
-            <span
-              className="mobile-voice"
-              aria-label={`Voce: ${voiceLabel}`}
-            >
+            <span className="mobile-voice" aria-label={`Voce: ${voiceLabel}`}>
               <Wind size={14} />
               <b>{voiceLabel}</b>
             </span>

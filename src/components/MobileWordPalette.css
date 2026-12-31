@@ -188,9 +188,7 @@
     border-color: #b6aa90;
     color: #1c3028;
   }
-  .app:not([data-contrast='high'])
-    .mobile-quick-palette
-    .word-tile.word-suggested:not(:disabled) {
+  .app:not([data-contrast='high']) .mobile-quick-palette .word-tile.word-suggested:not(:disabled) {
     outline: 2px solid #a3713d;
     outline-offset: -3px;
   }

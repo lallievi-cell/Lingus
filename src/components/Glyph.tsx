@@ -117,10 +117,7 @@ export function BrandMark({ size = 42 }: { size?: number }) {
         strokeWidth="1.5"
         strokeLinejoin="round"
       />
-      <path
-        d="M16 34c0-7 5-11 10-19 5 8 10 12 10 19-3 5-7 8-10 8s-7-3-10-8Z"
-        fill="currentColor"
-      />
+      <path d="M16 34c0-7 5-11 10-19 5 8 10 12 10 19-3 5-7 8-10 8s-7-3-10-8Z" fill="currentColor" />
       <path d="M26 24c-3 5-5 8-5 11 0 3 2 5 5 6 3-1 5-3 5-6 0-3-2-6-5-11Z" fill="#1c3028" />
       <path
         d="M26 8v3M13 18l3 2m23-2-3 2M11 28h3m24 0h3"
