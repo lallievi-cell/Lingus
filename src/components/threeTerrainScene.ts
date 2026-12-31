@@ -21,7 +21,17 @@ export function createThreeTerrainScene(state: GameState) {
   scene.background = new THREE.Color(0xbcc9b9);
   scene.add(new THREE.HemisphereLight(0xfff1d6, 0x455b52, 1.35));
   const sun = new THREE.DirectionalLight(0xffe1b5, 1.8);
-  sun.position.set(-100, 180, -80);
+  sun.position.set(terrain.home.x - 35, 65, terrain.home.z - 45);
+  sun.target.position.set(terrain.home.x, 0, terrain.home.z);
+  scene.add(sun.target);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.camera.left = -55;
+  sun.shadow.camera.right = 55;
+  sun.shadow.camera.top = 55;
+  sun.shadow.camera.bottom = -55;
+  sun.shadow.camera.far = 160;
+  sun.shadow.normalBias = 0.035;
   scene.add(sun);
 
   // Visual relief only: simulation distances and navigation remain unchanged.
@@ -85,6 +95,7 @@ export function createThreeTerrainScene(state: GameState) {
     const mesh = new THREE.Mesh(tileGeometry, material);
     mesh.position.set(sector.center.x, 0, sector.center.z);
     mesh.scale.set(sector.size, 1, sector.size);
+    mesh.receiveShadow = true;
     scene.add(mesh);
   }
 
@@ -219,6 +230,9 @@ export function createThreeTerrainScene(state: GameState) {
       trees.forEach(({ anchor, fallback }, index) => {
         const tree = model.clone(true);
         tree.rotation.y = index * 2.39996;
+        tree.traverse((object) => {
+          if (object instanceof THREE.Mesh) object.castShadow = true;
+        });
         tree.scale.setScalar(0.9 + (index % 5) * 0.06);
         anchor.remove(fallback);
         anchor.add(tree);
@@ -244,6 +258,7 @@ export function createThreeTerrainScene(state: GameState) {
         const hideColors = [0x765034, 0x8c7049, 0x655a40, 0x95613e];
         person.traverse((object) => {
           if (!(object instanceof THREE.Mesh)) return;
+          object.castShadow = true;
           const recolor = (source: THREE.Material) => {
             const material = source.clone();
             if (material instanceof THREE.MeshStandardMaterial) {
@@ -279,6 +294,7 @@ export function createThreeTerrainScene(state: GameState) {
       });
       geometry.dispose();
       pigmentTexture.dispose();
+      sun.shadow.dispose();
       grass.dispose();
       grassGeometry.dispose();
       grassMaterial.dispose();

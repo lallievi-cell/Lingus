@@ -21,6 +21,8 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
     const terrain = createThreeTerrainScene(state);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = 'block';
     renderer.domElement.style.touchAction = 'none';
     element.appendChild(renderer.domElement);
