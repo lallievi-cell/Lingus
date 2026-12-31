@@ -804,3 +804,46 @@
     clip-path: inset(50%);
   }
 }
+
+/* UX1.2c: a coherent map-control material without changing camera gestures. */
+.app:not([data-contrast='high']) .lingus-world__control-stack,
+.app:not([data-contrast='high']) .lingus-world__minimap {
+  background: var(--hud-surface);
+  border-color: var(--hud-line);
+  box-shadow: inset 0 1px #ffffff12, 0 4px 14px #101e1838;
+}
+.app:not([data-contrast='high']) .lingus-world__minimap canvas {
+  border-color: #e7bd7d55;
+  border-radius: 4px;
+}
+.app:not([data-contrast='high']) .lingus-world__minimap > span {
+  color: var(--hud-ink);
+  letter-spacing: 0.08em;
+}
+.app:not([data-contrast='high']) .lingus-world__hint {
+  color: var(--surface-ink);
+  background: #f5efd6e8;
+  border-color: #b6aa90;
+  border-radius: 6px;
+}
+.app:not([data-contrast='high']) .lingus-world__hint.has-target {
+  border-color: #a3713d;
+  box-shadow: inset 3px 0 #e7bd7d;
+}
+@media (min-width: 861px) {
+  .lingus-world__control-stack {
+    width: 40px;
+  }
+  .lingus-world__control-stack button {
+    width: 36px;
+    height: 36px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lingus-world__control-stack button,
+  .lingus-world__minimap {
+    transition:
+      background-color 120ms ease-out,
+      border-color 120ms ease-out;
+  }
+}
