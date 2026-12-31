@@ -178,3 +178,24 @@ for face in body.data.polygons:
 
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "person-prototype.glb").resolve()), export_format="GLB")
+
+# Distinct adult female asset; retain joint positions and runtime animation names.
+for obj in list(bpy.context.scene.objects):
+    if obj.type != "MESH":
+        continue
+    if obj.name.startswith("Tailored hide tunic"):
+        for vertex in obj.data.vertices:
+            z = vertex.co.z
+            factor = 1.12 if z < 0.88 else 0.91 if z > 1.25 else 0.94
+            vertex.co.x *= factor
+    elif obj.name.startswith(("Hair cap", "Swept hair lock", "Back hair")):
+        bpy.data.objects.remove(obj, do_unlink=True)
+oval("Hair crown", (0, 0.035, 1.73), (0.166, 0.145, 0.13), hair)
+oval("Hair gathered back", (0, 0.13, 1.66), (0.13, 0.09, 0.15), hair)
+for i in range(6):
+    oval("Braided hair", (0.035 * (-1 if i % 2 else 1), 0.14, 1.55 - i * 0.065),
+         (0.047, 0.045, 0.052), hair)
+oval("Braid binding", (0, 0.14, 1.20), (0.043, 0.042, 0.018), belt)
+bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-female.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out / "person-female.glb").resolve()), export_format="GLB")
+
