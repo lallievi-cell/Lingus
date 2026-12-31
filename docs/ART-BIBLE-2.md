@@ -48,3 +48,7 @@ Numero (O_08) gates exact simulation quantities and is reversible. Unknown and f
 The slice starts from an ordinary new game and follows a real order, work, delivery, cognitive spark, successful discovery and return to the valley. Capture portrait, landscape and desktop at the same source revision. Verify both modes, unknown and learned knowledge, touch targets, camera gestures, accessibility, actual order outcomes and stable save roundtrip. Record frame timing on named hardware and distinguish prepared art fixtures from genuine play.
 
 Review gate: actual screenshots and playable build must demonstrate consistent art, legible interactions, coherent motion and no gameplay regressions. Do not assign a commercial quality score without evidence. If a criterion fails, revise the slice before extending the style across later eras.
+
+## 3D production addendum
+
+The preferred visual target is stylized naturalistic 3D with painterly materials, not generic low-poly geometry. Blender is the source asset tool and GLB/glTF the runtime interchange format. Preserve the existing Canvas renderer during the prototype. Use consistent scale, lighting, ground anchors, rig conventions and texture budgets; see [RENDERER-3D.md](RENDERER-3D.md). This addendum supersedes the earlier renderer preference, not the requirement to measure and validate before migration.

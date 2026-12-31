@@ -83,3 +83,7 @@ Require formatting, unit tests, production build, browser tests, verified deploy
 ### Definition of done
 
 Each package needs actual before/after captures, a source commit, verified test outcomes, known limitations and a playable build. No mockup may be presented as implemented gameplay. Do not claim performance targets without measurements. Avoid committing new work while a stabilization deployment is failing. Current status: production reset documented; P0 and P1 implementation and runtime evidence pending.
+
+## Approved 3D direction
+
+Three.js and Blender are the preferred production direction, subject to a playable vertical slice and mobile validation. Keep Canvas as the working default until the replacement passes the gates in [RENDERER-3D.md](RENDERER-3D.md). The 3D packages now take precedence over incremental cosmetic UX work. P0 evidence collection and Q0 knowledge protection remain mandatory.
