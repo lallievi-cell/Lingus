@@ -130,6 +130,8 @@ export function createThreeTerrainScene(state: GameState) {
     mesh.position.set(sector.center.x, 0, sector.center.z);
     mesh.scale.set(sector.size, 1, sector.size);
     mesh.receiveShadow = true;
+    mesh.userData.biome = sector.biome;
+    mesh.userData.originalColors = colors.slice();
     groundMeshes.push(mesh);
     scene.add(mesh);
   }
@@ -323,6 +325,17 @@ export function createThreeTerrainScene(state: GameState) {
   const daylight = new THREE.Color(0xffefd7);
   const moonlight = new THREE.Color(0x91b3e8);
   const seasonalTints = [0xffffff, 0xffefd2, 0xe9c69c, 0xc3d1de].map((value) => new THREE.Color(value));
+  const grassTints = [0x829e56, 0x92944e, 0xb69b58, 0xa5aaa0].map((value) => new THREE.Color(value));
+  const leafTints = [0xffffff, 0xd9e4b7, 0xe5a34d, 0x9ca99e].map((value) => new THREE.Color(value));
+  const snowColor = new THREE.Color(0xdce5e8);
+  const leafMaterials = new Map<THREE.MeshStandardMaterial, THREE.Color>();
+  let appliedSeason = -1;
+  let foliageSeason = 0;
+  const applyFoliage = () => {
+    for (const [material, original] of leafMaterials) {
+      material.color.copy(original).multiply(leafTints[foliageSeason]);
+    }
+  };
   const updateEnvironment = (next: GameState) => {
     const calendar = getCalendar(next);
     const day = calendar.phase / calendar.dayLength;
@@ -342,9 +355,33 @@ export function createThreeTerrainScene(state: GameState) {
     sun.color.copy(calendar.isNight ? moonlight : warmLight).lerp(daylight, daylightFactor);
     const azimuth = day * Math.PI;
     sun.position.set(terrain.home.x + Math.cos(azimuth) * 55, 18 + daylightFactor * 55, terrain.home.z - 40);
-    for (const [color, material] of materials) {
-      if (color === biomeColors.plain || color === biomeColors.forest)
-        material.color.copy(seasonalTints[calendar.season]);
+    if (appliedSeason !== calendar.season) {
+      appliedSeason = calendar.season;
+      foliageSeason = calendar.season;
+      grassMaterial.color.copy(grassTints[calendar.season]);
+      grass.visible = calendar.season !== 3;
+      for (const [color, material] of materials) {
+        if (color === biomeColors.plain || color === biomeColors.forest)
+          material.color.copy(seasonalTints[calendar.season]);
+      }
+      for (const mesh of groundMeshes) {
+        if (mesh.userData.biome !== 'plain' && mesh.userData.biome !== 'forest') continue;
+        const attribute = mesh.geometry.getAttribute('color');
+        const original = mesh.userData.originalColors as Float32Array;
+        if (!original) continue;
+        for (let i = 0; i < attribute.count; i++) {
+          tint.fromArray(original, i * 3);
+          if (calendar.season === 3) {
+            const position = mesh.geometry.getAttribute('position');
+            const x = mesh.position.x + position.getX(i) * mesh.scale.x;
+            const z = mesh.position.z + position.getZ(i) * mesh.scale.z;
+            tint.lerp(snowColor, THREE.MathUtils.smoothstep(noise(x * 0.12, z * 0.12), 0.2, 0.7) * 0.88);
+          }
+          attribute.setXYZ(i, tint.r, tint.g, tint.b);
+        }
+        attribute.needsUpdate = true;
+      }
+      applyFoliage();
     }
   };
   updateEnvironment(state);
@@ -371,12 +408,21 @@ export function createThreeTerrainScene(state: GameState) {
         const tree = model.clone(true);
         tree.rotation.y = index * 2.39996;
         tree.traverse((object) => {
-          if (object instanceof THREE.Mesh) object.castShadow = true;
+          if (object instanceof THREE.Mesh) {
+            object.castShadow = true;
+            const treeMaterials = Array.isArray(object.material) ? object.material : [object.material];
+            for (const material of treeMaterials) {
+              if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name) && !leafMaterials.has(material)) {
+                leafMaterials.set(material, material.color.clone());
+              }
+            }
+          }
         });
         tree.scale.setScalar(0.9 + (index % 5) * 0.06);
         anchor.remove(fallback);
         anchor.add(tree);
       });
+      applyFoliage();
     })
     .catch(() => {
       // Retain procedural trees when the optional model cannot load.
