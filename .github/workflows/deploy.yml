@@ -33,6 +33,12 @@ jobs:
       - name: Check formatting
         run: npm run format:check
 
+      - name: Show formatting corrections when validation fails
+        if: failure()
+        run: |
+          npx prettier --write src/App.tsx src/components/DioramaComposer.css src/components/Glyph.tsx src/components/MobileWordPalette.css src/components/Onboarding.css src/components/WorldMap.css
+          git diff -- src/App.tsx src/components/DioramaComposer.css src/components/Glyph.tsx src/components/MobileWordPalette.css src/components/Onboarding.css src/components/WorldMap.css
+
       - name: Run tests
         run: npm run test -- --maxWorkers=2
 
