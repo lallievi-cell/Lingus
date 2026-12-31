@@ -1,17 +1,17 @@
 .app .modal.welcome-modal {
-  --opening-paper: #eee6d6;
-  --opening-bright: #f8f2e6;
-  --opening-ink: #222824;
-  --opening-muted: #54574b;
-  --opening-line: #bcb199;
-  --opening-selection: #e9d7b9;
-  --opening-bronze: #e0b475;
+  --opening-paper: #eee7d8;
+  --opening-bright: #faf5e9;
+  --opening-ink: #1c3028;
+  --opening-muted: #4b594b;
+  --opening-line: #b6aa90;
+  --opening-selection: #e6d6ad;
+  --opening-bronze: #e7bd7d;
   max-width: 55rem;
   padding: 0 !important;
   background: var(--opening-paper);
   color: var(--opening-ink);
   border: 1px solid var(--opening-line);
-  border-radius: 8px;
+  border-radius: 14px;
   text-align: left;
 }
 
@@ -54,7 +54,7 @@
   padding: 32px 24px;
   min-height: 24rem;
   background:
-    linear-gradient(180deg, #181f1e00 38%, #181f1ee8 92%),
+    linear-gradient(180deg, #14282012 12%, #14282066 48%, #142820f5 100%),
     url('/art/first-valley.webp') 86% center / cover no-repeat,
     #343f36;
 }
@@ -62,6 +62,8 @@
 .app .modal.welcome-modal .opening-cover h2 {
   color: inherit;
   font: 400 clamp(38px, 4.9vw, 70px) / 0.96 var(--serif);
+  letter-spacing: -0.025em;
+  text-shadow: 0 2px 12px #101e18a6;
   margin: 0;
 }
 
@@ -143,7 +145,7 @@
 .app .modal.welcome-modal :is(.mode-picker, .map-picker-options) button[aria-pressed='true'] {
   background: var(--opening-selection);
   border-color: #826a49;
-  box-shadow: inset 3px 0 #826a49;
+  box-shadow: inset 3px 0 #826a49, 0 2px 5px #342a1912;
 }
 
 .app .modal.welcome-modal :is(.mode-picker, .map-picker-options) strong {
