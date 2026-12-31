@@ -1,0 +1,30 @@
+name: Three.js prototype verification
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [prototype/three]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+      - run: npm ci
+      - name: Resolve prototype dependencies
+        run: npm install --save-exact three@0.180.0 && npm install --save-dev --save-exact @types/three@0.180.0
+      - run: npm run build
+      - name: Retain resolved dependency manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: three-dependencies
+          path: |
+            package.json
+            package-lock.json
