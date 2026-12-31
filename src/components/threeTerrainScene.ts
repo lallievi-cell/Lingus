@@ -660,6 +660,29 @@ export function createThreeTerrainScene(state: GameState) {
     for (const [id, fire] of fires) if (!ids.has(id)) fire.root.visible = false;
   };
   updateFires(state);
+  const puddleGeometry = new THREE.CircleGeometry(1, 24);
+  puddleGeometry.rotateX(-Math.PI / 2);
+  const puddleMaterial = new THREE.MeshStandardMaterial({ color: 0x637d83, roughness: 0.19, transparent: true, opacity: 0, depthWrite: false });
+  const puddles = new THREE.InstancedMesh(puddleGeometry, puddleMaterial, 60);
+  let puddleCount = 0;
+  for (let i = 0; i < 60; i++) {
+    const x = terrain.home.x + (hash(i, 411) - 0.5) * 55;
+    const z = terrain.home.z + (hash(i, 413) - 0.5) * 55;
+    if (!isWorldPointRevealed(state, x, z)) continue;
+    const sector = terrain.sectors.find((tile) => Math.abs(tile.center.x - x) < tile.size / 2 && Math.abs(tile.center.z - z) < tile.size / 2);
+    if (sector?.biome !== 'plain' && sector?.biome !== 'forest' && sector?.biome !== 'wetland') continue;
+    const h = groundHeight(x, z);
+    if (Math.abs(groundHeight(x + 1, z) - h) > 0.08 || Math.abs(groundHeight(x, z + 1) - h) > 0.08) continue;
+    dummy.position.set(x, h + 0.035, z);
+    dummy.rotation.set(0, hash(i, 419) * Math.PI, 0);
+    dummy.scale.set(0.35 + hash(i, 421) * 0.85, 1, 0.25 + hash(i, 423) * 0.65);
+    dummy.updateMatrix();
+    puddles.setMatrixAt(puddleCount++, dummy.matrix);
+  }
+  puddles.count = puddleCount;
+  puddles.visible = false;
+  scene.add(puddles);
+  let wetTarget = 0;
   let weatherTime = 0;
   let windTime = 0;
   let windStrength = 0.18;
@@ -679,6 +702,9 @@ export function createThreeTerrainScene(state: GameState) {
   grassMaterial.needsUpdate = true;
   const animateWeather = (dt: number) => {
     windTime += Math.min(dt, 0.1);
+    groundWetness.value += (wetTarget - groundWetness.value) * (1 - Math.exp(-Math.min(dt, 0.1) * (wetTarget ? 0.8 : 0.12)));
+    puddles.visible = groundWetness.value > 0.08;
+    puddleMaterial.opacity = groundWetness.value * 0.52;
     for (const fire of fires.values()) {
       if (!fire.root.visible || !fire.flame.visible) continue;
       const flicker = Math.sin(windTime * 13) * 0.12 + Math.sin(windTime * 21) * 0.08;
@@ -747,7 +773,7 @@ export function createThreeTerrainScene(state: GameState) {
     const storm = weather.storm;
     const blizzard = weather.blizzard;
     const drought = weather.drought;
-    groundWetness.value = storm && !blizzard ? 1 : 0;
+    wetTarget = storm && !blizzard ? 1 : 0;
     groundSeason.value = calendar.season;
     rain.visible = storm && !blizzard;
     snow.visible = blizzard;
@@ -1038,6 +1064,9 @@ export function createThreeTerrainScene(state: GameState) {
       });
       geometry.dispose();
       groundDetail.dispose();
+      puddles.dispose();
+      puddleGeometry.dispose();
+      puddleMaterial.dispose();
       rainGeometry.dispose();
       rainMaterial.dispose();
       snowGeometry.dispose();
