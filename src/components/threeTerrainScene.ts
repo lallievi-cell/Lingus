@@ -204,7 +204,7 @@ export function createThreeTerrainScene(state: GameState) {
     });
   };
   const assetsReady = new GLTFLoader()
-    .loadAsync(import.meta.env.BASE_URL + 'art/3d/tree-prototype.glb')
+    .loadAsync(new URL('art/3d/tree-prototype.glb', document.baseURI).href)
     .then(({ scene: model }) => {
       if (disposed || trees.length === 0) {
         disposeModel(model);
