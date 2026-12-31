@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GameState, Target } from '../game/types';
 import { isWorldPointRevealed } from '../game/worldDimensions';
 import { ORDER_FEEDBACK_DURATION, type MapOrderFeedback } from './mapOrderFeedback';
+import { getCalendar } from '../game/calendar';
 import { projectTerrain } from './renderer3dProjection';
 
 const biomeColors = {
@@ -20,7 +21,8 @@ export function createThreeTerrainScene(state: GameState) {
   const terrain = projectTerrain(state);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbcc9b9);
-  scene.add(new THREE.HemisphereLight(0xfff1d6, 0x455b52, 1.35));
+  const hemisphere = new THREE.HemisphereLight(0xfff1d6, 0x455b52, 1.35);
+  scene.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xffe1b5, 1.8);
   sun.position.set(terrain.home.x - 35, 65, terrain.home.z - 45);
   sun.target.position.set(terrain.home.x, 0, terrain.home.z);
@@ -34,6 +36,7 @@ export function createThreeTerrainScene(state: GameState) {
   sun.shadow.camera.far = 160;
   sun.shadow.normalBias = 0.035;
   scene.add(sun);
+  scene.fog = new THREE.FogExp2(0xbcc9b9, 0.0025);
 
   // Visual relief only: simulation distances and navigation remain unchanged.
   const groundHeight = (x: number, z: number) => {
@@ -313,6 +316,38 @@ export function createThreeTerrainScene(state: GameState) {
     anchor.add(bundle);
     bundles.set(unit.id, bundle);
   }
+  const skyDay = new THREE.Color(0xbcc9b9);
+  const skyDusk = new THREE.Color(0xc39577);
+  const skyNight = new THREE.Color(0x26374c);
+  const warmLight = new THREE.Color(0xffb477);
+  const daylight = new THREE.Color(0xffefd7);
+  const moonlight = new THREE.Color(0x91b3e8);
+  const seasonalTints = [0xffffff, 0xffefd2, 0xe9c69c, 0xc3d1de].map((value) => new THREE.Color(value));
+  const updateEnvironment = (next: GameState) => {
+    const calendar = getCalendar(next);
+    const day = calendar.phase / calendar.dayLength;
+    const daylightFactor = calendar.isNight ? 0 : Math.sin(Math.PI * THREE.MathUtils.clamp(day, 0, 1));
+    const edge = calendar.isNight ? 0 : 1 - THREE.MathUtils.smoothstep(daylightFactor, 0, 0.65);
+    const twilight = calendar.isNight ? Math.max(0, 1 - (calendar.phase - calendar.dayLength) / (calendar.seasonLength * 0.07)) : 1;
+    const sky = skyNight.clone().lerp(skyDay, daylightFactor).lerp(skyDusk, edge * 0.65 * twilight);
+    if (calendar.isNight) sky.lerp(skyDusk, twilight * 0.45);
+    (scene.background as THREE.Color).copy(sky);
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.copy(sky);
+      scene.fog.density = calendar.season === 3 ? 0.004 : 0.0025;
+    }
+    hemisphere.intensity = 0.55 + daylightFactor * 0.8;
+    hemisphere.color.copy(moonlight).lerp(daylight, Math.max(daylightFactor, twilight * 0.4));
+    sun.intensity = 0.18 + daylightFactor * 1.8 + edge * 0.35;
+    sun.color.copy(calendar.isNight ? moonlight : warmLight).lerp(daylight, daylightFactor);
+    const azimuth = day * Math.PI;
+    sun.position.set(terrain.home.x + Math.cos(azimuth) * 55, 18 + daylightFactor * 55, terrain.home.z - 40);
+    for (const [color, material] of materials) {
+      if (color === biomeColors.plain || color === biomeColors.forest)
+        material.color.copy(seasonalTints[calendar.season]);
+    }
+  };
+  updateEnvironment(state);
   const destinations = new Map<string, THREE.Vector3>();
   const gaitPhases = new Map<string, number>();
   const liveActions = new Map<string, string>();
@@ -454,6 +489,7 @@ export function createThreeTerrainScene(state: GameState) {
       selection.visible = true;
     },
     updateUnits(next: GameState) {
+      updateEnvironment(next);
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
       for (const [id, mesh] of resourceMeshes) {
         const entity = entities.get(id);
