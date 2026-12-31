@@ -300,6 +300,19 @@ export function createThreeTerrainScene(state: GameState) {
   scene.add(selection);
   const orderMarks = new THREE.Group();
   scene.add(orderMarks);
+  // A single neutral bundle represents carrying, never a count of resources.
+  const bundleGeometry = new THREE.SphereGeometry(1, 12, 8);
+  const bundleMaterial = new THREE.MeshStandardMaterial({ color: 0x9b8057, roughness: 1 });
+  const bundles = new Map<string, THREE.Mesh>();
+  for (const { anchor, unit } of people) {
+    const bundle = new THREE.Mesh(bundleGeometry, bundleMaterial);
+    bundle.scale.set(0.24, 0.19, 0.18);
+    bundle.position.set(0, 0.99, 0.32);
+    bundle.visible = !!unit.carry && unit.carry.amount > 0;
+    bundle.castShadow = true;
+    anchor.add(bundle);
+    bundles.set(unit.id, bundle);
+  }
   const destinations = new Map<string, THREE.Vector3>();
   const gaitPhases = new Map<string, number>();
   const liveActions = new Map<string, string>();
@@ -455,6 +468,8 @@ export function createThreeTerrainScene(state: GameState) {
         destination.set(current.x, groundHeight(current.x, current.y), current.y);
         destinations.set(unit.id, destination);
         liveActions.set(unit.id, current.action);
+        const bundle = bundles.get(unit.id);
+        if (bundle) bundle.visible = !!current.carry && current.carry.amount > 0;
       }
     },
     animateUnits(dt: number) {
@@ -475,8 +490,9 @@ export function createThreeTerrainScene(state: GameState) {
         for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
           const swing = moving ? Math.sin(phase) * sign : 0;
           const effort = Math.sin(phase + (side === 'L' ? 0 : 0.6));
-          const shoulder = moving ? -swing * 0.24 : working ? -0.45 + effort * 0.35 : eating ? -0.65 : Math.sin(phase + sign) * 0.035;
-          const elbow = moving ? Math.max(0, swing) * 0.15 : working ? -0.45 + effort * 0.22 : eating ? -1.05 + effort * 0.15 : -0.05;
+          const carrying = bundles.get(unit.id)?.visible === true;
+          const shoulder = carrying ? -0.55 : moving ? -swing * 0.24 : working ? -0.45 + effort * 0.35 : eating ? -0.65 : Math.sin(phase + sign) * 0.035;
+          const elbow = carrying ? -0.8 : moving ? Math.max(0, swing) * 0.15 : working ? -0.45 + effort * 0.22 : eating ? -1.05 + effort * 0.15 : -0.05;
           for (const [name, angle] of [
             ['Hip', swing * 0.32],
             ['Knee', Math.max(0, -swing) * 0.4],
@@ -511,6 +527,8 @@ export function createThreeTerrainScene(state: GameState) {
       });
       geometry.dispose();
       groundDetail.dispose();
+      bundleGeometry.dispose();
+      bundleMaterial.dispose();
       selectionGeometry.dispose();
       selectionMaterial.dispose();
       sun.shadow.dispose();
