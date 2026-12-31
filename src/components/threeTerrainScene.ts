@@ -644,6 +644,37 @@ export function createThreeTerrainScene(state: GameState) {
   debris.count = debrisCount;
   scene.add(debris);
 
+  // Fallen wood is decorative, never a resource or an obstacle.
+  const fallenGeometry = new THREE.CylinderGeometry(0.09, 0.15, 1, 7);
+  fallenGeometry.rotateZ(Math.PI / 2);
+  const fallenMaterial = new THREE.MeshStandardMaterial({ color: 0x796044, roughness: 0.98 });
+  const fallenWood = new THREE.InstancedMesh(fallenGeometry, fallenMaterial, 240);
+  let fallenCount = 0;
+  for (let i = 0; i < 80; i++) {
+    const x = terrain.home.x + (hash(i, 901) - 0.5) * 100;
+    const z = terrain.home.z + (hash(i, 903) - 0.5) * 100;
+    if (!isWorldPointRevealed(state, x, z) || Math.hypot(x - terrain.home.x, z - terrain.home.z) < 12) continue;
+    const sector = terrain.sectors.find(tile => Math.abs(tile.center.x - x) < tile.size / 2 && Math.abs(tile.center.z - z) < tile.size / 2);
+    if (sector?.biome !== 'forest' && sector?.biome !== 'plain') continue;
+    if (sector.biome === 'plain' && hash(i, 905) > 0.18) continue;
+    const angle = hash(i, 907) * Math.PI * 2;
+    const length = 0.65 + hash(i, 909) * 1.8;
+    const h = groundHeight(x, z);
+    if (Math.abs(groundHeight(x + Math.cos(angle) * length / 2, z - Math.sin(angle) * length / 2) - h) > 0.15) continue;
+    for (let j = 0; j < 3; j++) {
+      const offset = j === 0 ? 0 : (j === 1 ? -0.22 : 0.28) * length;
+      dummy.position.set(x + Math.cos(angle) * offset, h + (j === 0 ? 0.11 : 0.15), z - Math.sin(angle) * offset);
+      dummy.rotation.set(0, angle + (j === 0 ? 0 : j === 1 ? 0.8 : -0.9), 0);
+      dummy.scale.set(j === 0 ? length : length * 0.35, j === 0 ? 1 : 0.45, j === 0 ? 1 : 0.45);
+      dummy.updateMatrix();
+      fallenWood.setMatrixAt(fallenCount, dummy.matrix);
+      fallenWood.setColorAt(fallenCount++, new THREE.Color().setScalar(0.7 + hash(i, 911) * 0.3));
+    }
+  }
+  fallenWood.count = fallenCount;
+  fallenWood.receiveShadow = true;
+  scene.add(fallenWood);
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, terrain.size * 4);
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
@@ -1253,6 +1284,9 @@ export function createThreeTerrainScene(state: GameState) {
       shrubs.dispose();
       shrubGeometry.dispose();
       shrubMaterial.dispose();
+      fallenWood.dispose();
+      fallenGeometry.dispose();
+      fallenMaterial.dispose();
       debris.dispose();
       debrisGeometry.dispose();
       debrisMaterial.dispose();
