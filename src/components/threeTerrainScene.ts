@@ -424,8 +424,32 @@ export function createThreeTerrainScene(state: GameState) {
   snow.visible = false;
   scene.add(snow);
   let weatherTime = 0;
+  let windTime = 0;
+  let windStrength = 0.18;
+  const windUniform = { value: 0 };
+  const windPower = { value: 0.18 };
+  grassMaterial.onBeforeCompile = (shader) => {
+    shader.uniforms.windTime = windUniform;
+    shader.uniforms.windPower = windPower;
+    shader.vertexShader = 'uniform float windTime; uniform float windPower;\n' + shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+      float phase = instanceMatrix[3].x * 0.18 + instanceMatrix[3].z * 0.13;
+      transformed.x += sin(windTime * 2.0 + phase) * windPower * position.y * position.y;
+      transformed.z += cos(windTime * 1.4 + phase) * windPower * position.y * position.y * 0.5;
+      #endif`);
+  };
+  grassMaterial.needsUpdate = true;
   const animateWeather = (dt: number) => {
-    if (!rain.visible && !snow.visible) return false;
+    windTime += Math.min(dt, 0.1);
+    windUniform.value = windTime;
+    windPower.value = windStrength;
+    for (let i = 0; i < trees.length; i++) {
+      const anchor = trees[i].anchor;
+      anchor.rotation.z = Math.sin(windTime * 1.2 + i * 1.7) * windStrength * 0.015;
+      anchor.rotation.x = Math.cos(windTime * 0.9 + i * 1.3) * windStrength * 0.009;
+    }
+    if (!rain.visible && !snow.visible) return grass.visible || trees.length > 0;
     weatherTime += Math.min(dt, 0.1);
     const centerX = terrain.home.x;
     const centerZ = terrain.home.z;
@@ -464,6 +488,7 @@ export function createThreeTerrainScene(state: GameState) {
     const drought = weather.drought;
     rain.visible = storm && !blizzard;
     snow.visible = blizzard;
+    windStrength = blizzard ? 1.1 : storm ? 0.85 : drought ? 0.3 : 0.18;
     if (storm) sky.lerp(stormSky, 0.62);
     if (blizzard) sky.lerp(blizzardSky, 0.68);
     if (drought) sky.lerp(droughtSky, 0.35);
