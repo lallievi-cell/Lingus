@@ -505,6 +505,27 @@ export function createThreeTerrainScene(state: GameState) {
   const leafTints = [0xffffff, 0xd9e4b7, 0xe5a34d, 0x9ca99e].map((value) => new THREE.Color(value));
   const snowColor = new THREE.Color(0xdce5e8);
   const leafMaterials = new Map<THREE.MeshStandardMaterial, THREE.Color>();
+  const detailedTreeMaterials = new Set<THREE.MeshStandardMaterial>();
+  const detailTreeMaterial = (material: THREE.MeshStandardMaterial) => {
+    if (detailedTreeMaterials.has(material)) return;
+    detailedTreeMaterials.add(material);
+    const bark = /bark/i.test(material.name);
+    material.roughness = bark ? 0.98 : 0.87;
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = 'varying vec3 treeLocal;\n' + shader.vertexShader;
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\ntreeLocal = position;');
+      shader.fragmentShader = 'varying vec3 treeLocal;\n' + shader.fragmentShader;
+      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 p = treeLocal;
+        float grain = sin(p.x * 47.0 + sin(p.z * 13.0) * 2.4) * cos(p.y * 37.0 + p.z * 9.0);
+        float patch = sin(p.x * 12.0 + p.y * 15.0) * cos(p.z * 17.0 - p.y * 7.0);
+        ${bark ? 'diffuseColor.rgb *= 0.87 + grain * 0.12 + patch * 0.08;' : 'diffuseColor.rgb *= 0.94 + grain * 0.08 + patch * 0.12;'}
+      `);
+    };
+    material.customProgramCacheKey = () => bark ? 'lingus-bark-detail-v1' : 'lingus-leaf-detail-v1';
+    material.needsUpdate = true;
+  };
   let appliedSeason = -1;
   let foliageSeason = 0;
   const applyFoliage = () => {
@@ -775,6 +796,7 @@ export function createThreeTerrainScene(state: GameState) {
             object.castShadow = true;
             const treeMaterials = Array.isArray(object.material) ? object.material : [object.material];
             for (const material of treeMaterials) {
+              if (material instanceof THREE.MeshStandardMaterial) detailTreeMaterial(material);
               if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name) && !evergreen && !leafMaterials.has(material)) {
                 leafMaterials.set(material, material.color.clone());
               }
