@@ -222,3 +222,23 @@ for obj in list(bpy.context.scene.objects):
             vertex.co.y *= 0.91
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-child.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "person-child.glb").resolve()), export_format="GLB")
+
+# Elder variant: greying hair, sculpted cheek volume and layered hide shawl.
+bpy.ops.wm.open_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
+skin = bpy.data.materials["Skin"]
+hide = bpy.data.materials["Tanned hide"]
+hair = bpy.data.materials["Dark hair"]
+hair.diffuse_color = (0.32, 0.30, 0.26, 1)
+hair.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = hair.diffuse_color
+for obj in bpy.context.scene.objects:
+    if obj.type == "MESH" and obj.name.startswith("Continuous skin sculpt"):
+        world = obj.matrix_world.copy()
+        inv = world.inverted()
+        for vertex in obj.data.vertices:
+            p = world @ vertex.co
+            if 1.55 < p.z < 1.68:
+                p.x *= 0.94
+                vertex.co = inv @ p
+oval("Elder shoulder mantle", (0, 0.035, 1.29), (0.275, 0.165, 0.115), hide)
+bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-elder.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out / "person-elder.glb").resolve()), export_format="GLB")
