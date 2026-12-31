@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import type { GameState } from '../game/types';
+import type { GameState, Target } from '../game/types';
 import { createThreeTerrainScene } from './threeTerrainScene';
 
-export function ThreeTerrainPreview({ state }: { state: GameState }) {
+export function ThreeTerrainPreview({ state, onSelect }: { state: GameState; onSelect?: (target: Target) => void }) {
+  const latest = useRef({ state, onSelect });
+  useEffect(() => { latest.current = { state, onSelect }; }, [state, onSelect]);
   const host = useRef<HTMLDivElement>(null);
   const initialState = useRef(state);
   const liveScene = useRef<ReturnType<typeof createThreeTerrainScene> | null>(null);
@@ -70,6 +72,30 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
       setUnavailable(true);
     };
     renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    let down: { x: number; y: number; id: number } | null = null;
+    const pointers = new Set<number>();
+    const pointerDown = (event: PointerEvent) => {
+      pointers.add(event.pointerId);
+      down = pointers.size === 1 ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+    };
+    const pointerUp = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      const start = down;
+      down = null;
+      if (!start || start.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      const ray = new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1,
+      ), terrain.camera);
+      const picked = terrain.pick(ray, latest.current.state);
+      if (picked) latest.current.onSelect?.(picked);
+    };
+    const cancel = () => { down = null; pointers.clear(); };
+    renderer.domElement.addEventListener('pointerdown', pointerDown);
+    renderer.domElement.addEventListener('pointerup', pointerUp);
+    renderer.domElement.addEventListener('pointercancel', cancel);
     render();
     let mounted = true;
     void terrain.assetsReady.then(() => {
@@ -84,6 +110,9 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
       window.cancelAnimationFrame(frame);
       controls.removeEventListener('change', draw);
       controls.dispose();
+      renderer.domElement.removeEventListener('pointerdown', pointerDown);
+      renderer.domElement.removeEventListener('pointerup', pointerUp);
+      renderer.domElement.removeEventListener('pointercancel', cancel);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       terrain.dispose();
       renderer.dispose();

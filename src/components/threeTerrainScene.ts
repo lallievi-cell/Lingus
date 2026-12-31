@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { GameState } from '../game/types';
+import type { GameState, Target } from '../game/types';
 import { isWorldPointRevealed } from '../game/worldDimensions';
 import { projectTerrain } from './renderer3dProjection';
 
@@ -357,6 +357,23 @@ export function createThreeTerrainScene(state: GameState) {
     scene,
     camera,
     assetsReady: Promise.all([treesReady, peopleReady]),
+    pick(ray: THREE.Raycaster, next: GameState): Target | null {
+      const candidates = people.filter(({ anchor }) => anchor.visible);
+      const hits = ray.intersectObjects(candidates.map(({ anchor }) => anchor), true);
+      for (const hit of hits) {
+        let object: THREE.Object3D | null = hit.object;
+        while (object) {
+          const person = candidates.find(({ anchor }) => anchor === object);
+          if (person) {
+            const unit = next.units.find((entry) => entry.id === person.unit.id);
+            if (unit && isWorldPointRevealed(next, unit.x, unit.y))
+              return { type: 'unit', id: unit.id, x: unit.x, y: unit.y };
+          }
+          object = object.parent;
+        }
+      }
+      return null;
+    },
     updateUnits(next: GameState) {
       const byId = new Map(next.units.map((unit) => [unit.id, unit]));
       for (const { anchor, unit } of people) {

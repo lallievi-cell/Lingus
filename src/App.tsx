@@ -1116,6 +1116,31 @@ function App() {
     setPanel('spark');
   }
 
+                const handleMapPick = (picked: Target) => {
+                setOrderFeedback(null);
+                setPhrasebookTab(null);
+                setMobileTargetDetailsOpen(false);
+                if (wordBankMode === 'catalog') closeWordBank();
+                if (selectingGroup) {
+                  handleSetGroupAnchor(picked);
+                } else {
+                  setTarget(picked);
+                  if (
+                    (picked.type === 'unit' &&
+                      game.units.some(
+                        (u) => u.id === picked.id && (!u.factionId || u.factionId === 'player'),
+                      )) ||
+                    (picked.type === 'battalion' &&
+                      game.battalions.some(
+                        (b) => b.id === picked.id && b.factionId === 'player',
+                      )) ||
+                    (picked.type === 'city' &&
+                      game.cities.some((c) => c.id === picked.id && c.factionId === 'player'))
+                  )
+                    setExecutorId(picked.id);
+                }
+              };
+
   function attemptDiscovery() {
     if (!currentSpark) return;
     const result = solveSpark(game, currentSpark.id, puzzle);
@@ -2112,7 +2137,7 @@ function App() {
             )}
             {allowLiveThree && showLiveThree ? (
               <Suspense fallback={<p>Caricamento valle 3D…</p>}>
-                <LiveThreeMap key={mapRegionKey} state={game} />
+                <LiveThreeMap key={mapRegionKey} state={game} onSelect={handleMapPick} />
               </Suspense>
             ) : (
             <WorldMap
@@ -2138,30 +2163,7 @@ function App() {
                     }
                   : undefined
               }
-              onSelect={(picked) => {
-                setOrderFeedback(null);
-                setPhrasebookTab(null);
-                setMobileTargetDetailsOpen(false);
-                if (wordBankMode === 'catalog') closeWordBank();
-                if (selectingGroup) {
-                  handleSetGroupAnchor(picked);
-                } else {
-                  setTarget(picked);
-                  if (
-                    (picked.type === 'unit' &&
-                      game.units.some(
-                        (u) => u.id === picked.id && (!u.factionId || u.factionId === 'player'),
-                      )) ||
-                    (picked.type === 'battalion' &&
-                      game.battalions.some(
-                        (b) => b.id === picked.id && b.factionId === 'player',
-                      )) ||
-                    (picked.type === 'city' &&
-                      game.cities.some((c) => c.id === picked.id && c.factionId === 'player'))
-                  )
-                    setExecutorId(picked.id);
-                }
-              }}
+              onSelect={handleMapPick}
               commandReady={compilation.valid && sentence.length >= 2}
               selectingGroup={selectingGroup}
               onSpark={(id) => {
