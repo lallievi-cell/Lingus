@@ -16,8 +16,17 @@ import './components/DioramaShell.css';
 import './components/DioramaComposer.css';
 import './components/ValleyJournals.css';
 
+const preview = new URLSearchParams(window.location.search).get('preview') === 'three';
+const ThreePreview = React.lazy(() => import('./ThreePreviewEntry'));
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <App />
+    {preview ? (
+      <React.Suspense fallback={<p>Caricamento anteprima 3D…</p>}>
+        <ThreePreview />
+      </React.Suspense>
+    ) : (
+      <App />
+    )}
   </React.StrictMode>,
 );
