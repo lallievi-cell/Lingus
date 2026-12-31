@@ -171,7 +171,20 @@ export function createThreeTerrainScene(state: GameState) {
   const grassGeometry = new THREE.BufferGeometry();
   grassGeometry.setAttribute(
     'position',
-    new THREE.Float32BufferAttribute([-0.12, 0, 0, 0.12, 0, 0, 0.06, 0.55, 0], 3),
+    new THREE.Float32BufferAttribute(
+      Array.from({ length: 5 }, (_, i) => {
+        const angle = i * 2.39996;
+        const x = Math.cos(angle);
+        const z = Math.sin(angle);
+        const height = 0.22 + (i % 3) * 0.09;
+        return [
+          -z * 0.035, 0, x * 0.035,
+          z * 0.035, 0, -x * 0.035,
+          x * 0.12, height, z * 0.12,
+        ];
+      }).flat(),
+      3,
+    ),
   );
   grassGeometry.computeVertexNormals();
   const grassMaterial = new THREE.MeshStandardMaterial({
@@ -202,7 +215,9 @@ export function createThreeTerrainScene(state: GameState) {
     dummy.rotation.set(0, random() * Math.PI * 2, 0);
     dummy.scale.setScalar(0.65 + random() * 0.8);
     dummy.updateMatrix();
-    grass.setMatrixAt(count++, dummy.matrix);
+    grass.setMatrixAt(count, dummy.matrix);
+    grass.setColorAt(count, new THREE.Color().setHSL(0.21 + random() * 0.08, 0.25, 0.55 + random() * 0.2));
+    count++;
   }
   grass.count = count;
   scene.add(grass);
