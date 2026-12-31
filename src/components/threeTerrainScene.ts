@@ -756,22 +756,26 @@ export function createThreeTerrainScene(state: GameState) {
       materials.forEach((material: THREE.Material) => material.dispose());
     });
   };
-  const treesReady = new GLTFLoader()
-    .loadAsync(new URL('art/3d/tree-prototype.glb?v=e3a47cd', document.baseURI).href)
-    .then(({ scene: model }) => {
+  const treeLoader = new GLTFLoader();
+  const treesReady = Promise.all([
+    treeLoader.loadAsync(new URL('art/3d/tree-prototype.glb?v=289039c', document.baseURI).href),
+    treeLoader.loadAsync(new URL('art/3d/tree-conifer.glb?v=289039c', document.baseURI).href).catch(() => null),
+  ]).then(([{ scene: model }, conifer]) => {
       if (disposed || trees.length === 0) {
         disposeModel(model);
+        if (conifer) disposeModel(conifer.scene);
         return;
       }
       trees.forEach(({ anchor, fallback }, index) => {
-        const tree = model.clone(true);
+        const evergreen = !!conifer && hash(index, 103) < 0.3;
+        const tree = (evergreen && conifer ? conifer.scene : model).clone(true);
         tree.rotation.y = index * 2.39996;
         tree.traverse((object) => {
           if (object instanceof THREE.Mesh) {
             object.castShadow = true;
             const treeMaterials = Array.isArray(object.material) ? object.material : [object.material];
             for (const material of treeMaterials) {
-              if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name) && !leafMaterials.has(material)) {
+              if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name) && !evergreen && !leafMaterials.has(material)) {
                 leafMaterials.set(material, material.color.clone());
               }
             }
