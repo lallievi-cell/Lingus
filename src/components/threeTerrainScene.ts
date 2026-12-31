@@ -400,6 +400,53 @@ export function createThreeTerrainScene(state: GameState) {
       material.color.copy(original).multiply(leafTints[foliageSeason]);
     }
   };
+  const particleCount = 1000;
+  const rainPositions = new Float32Array(particleCount * 6);
+  const snowPositions = new Float32Array(particleCount * 3);
+  const weatherSeeds = Array.from({ length: particleCount }, (_, i) => ({
+    x: (hash(i, 17) - 0.5) * 90,
+    z: (hash(i, 29) - 0.5) * 90,
+    y: hash(i, 41) * 36,
+    speed: 0.8 + hash(i, 53) * 0.4,
+  }));
+  const rainGeometry = new THREE.BufferGeometry();
+  rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3).setUsage(THREE.DynamicDrawUsage));
+  const rainMaterial = new THREE.LineBasicMaterial({ color: 0xb5c9d8, transparent: true, opacity: 0.45, depthWrite: false });
+  const rain = new THREE.LineSegments(rainGeometry, rainMaterial);
+  rain.frustumCulled = false;
+  rain.visible = false;
+  scene.add(rain);
+  const snowGeometry = new THREE.BufferGeometry();
+  snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3).setUsage(THREE.DynamicDrawUsage));
+  const snowMaterial = new THREE.PointsMaterial({ color: 0xf0f5ff, size: 0.16, transparent: true, opacity: 0.85, depthWrite: false });
+  const snow = new THREE.Points(snowGeometry, snowMaterial);
+  snow.frustumCulled = false;
+  snow.visible = false;
+  scene.add(snow);
+  let weatherTime = 0;
+  const animateWeather = (dt: number) => {
+    if (!rain.visible && !snow.visible) return false;
+    weatherTime += Math.min(dt, 0.1);
+    const centerX = terrain.home.x;
+    const centerZ = terrain.home.z;
+    for (let i = 0; i < particleCount; i++) {
+      const seed = weatherSeeds[i];
+      if (rain.visible) {
+        const y = ((seed.y - weatherTime * 19 * seed.speed) % 36 + 36) % 36;
+        const x = centerX + seed.x + (36 - y) * 0.18;
+        const z = centerZ + seed.z;
+        rainPositions.set([x, y, z, x - 0.13, y + 0.72, z], i * 6);
+      }
+      if (snow.visible) {
+        const y = ((seed.y - weatherTime * 2.3 * seed.speed) % 36 + 36) % 36;
+        const x = centerX + seed.x + Math.sin(weatherTime * 0.8 + i) * 1.4 + (36 - y) * 0.32;
+        snowPositions.set([x, y, centerZ + seed.z + Math.cos(weatherTime + i) * 0.7], i * 3);
+      }
+    }
+    if (rain.visible) rainGeometry.getAttribute('position').needsUpdate = true;
+    if (snow.visible) snowGeometry.getAttribute('position').needsUpdate = true;
+    return true;
+  };
   const stormSky = new THREE.Color(0x697984);
   const blizzardSky = new THREE.Color(0xc4cdd1);
   const droughtSky = new THREE.Color(0xc6ad83);
@@ -415,6 +462,8 @@ export function createThreeTerrainScene(state: GameState) {
     const storm = weather.storm;
     const blizzard = weather.blizzard;
     const drought = weather.drought;
+    rain.visible = storm && !blizzard;
+    snow.visible = blizzard;
     if (storm) sky.lerp(stormSky, 0.62);
     if (blizzard) sky.lerp(blizzardSky, 0.68);
     if (drought) sky.lerp(droughtSky, 0.35);
@@ -636,7 +685,7 @@ export function createThreeTerrainScene(state: GameState) {
       }
     },
     animateUnits(dt: number) {
-      let changed = false;
+      let changed = animateWeather(dt);
       const blend = 1 - Math.exp(-12 * Math.min(dt, 0.1));
       for (const { anchor, unit } of people) {
         const destination = destinations.get(unit.id);
@@ -690,6 +739,10 @@ export function createThreeTerrainScene(state: GameState) {
       });
       geometry.dispose();
       groundDetail.dispose();
+      rainGeometry.dispose();
+      rainMaterial.dispose();
+      snowGeometry.dispose();
+      snowMaterial.dispose();
       bundleGeometry.dispose();
       bundleMaterial.dispose();
       selectionGeometry.dispose();
