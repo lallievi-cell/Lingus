@@ -23,14 +23,23 @@ export function createThreeTerrainScene(state: GameState) {
   sun.position.set(-100, 180, -80);
   scene.add(sun);
 
-  const geometry = new THREE.PlaneGeometry(1, 1);
+  const geometry = new THREE.PlaneGeometry(1, 1, 32, 32);
   geometry.rotateX(-Math.PI / 2);
   const materials = new Map<number, THREE.MeshStandardMaterial>();
+  const positions = geometry.getAttribute('position');
+  const colors = new Float32Array(positions.count * 3);
+  for (let i = 0; i < positions.count; i++) {
+    const x = positions.getX(i);
+    const z = positions.getZ(i);
+    const tone = 0.88 + 0.07 * Math.sin(x * 29 + z * 17) + 0.05 * Math.cos(z * 41 - x * 13);
+    colors.set([tone, tone, tone], i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
     if (!material) {
-      material = new THREE.MeshStandardMaterial({ color, roughness: 0.95 });
+      material = new THREE.MeshStandardMaterial({ color, roughness: 0.95, vertexColors: sector.biome !== null });
       materials.set(color, material);
     }
     const mesh = new THREE.Mesh(geometry, material);
@@ -76,6 +85,22 @@ export function createThreeTerrainScene(state: GameState) {
     }
   }
 
+  const shadowGeometry = new THREE.CircleGeometry(1, 24);
+  shadowGeometry.rotateX(-Math.PI / 2);
+  const shadowMaterial = new THREE.MeshBasicMaterial({
+    color: 0x263320,
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+  });
+  for (const unit of state.units) {
+    if (!isWorldPointRevealed(state, unit.x, unit.y)) continue;
+    const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
+    shadow.position.set(unit.x, 0.025, unit.y);
+    shadow.scale.set(0.9, 1, 0.65);
+    scene.add(shadow);
+  }
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, terrain.size * 4);
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
@@ -85,6 +110,8 @@ export function createThreeTerrainScene(state: GameState) {
     camera,
     dispose() {
       geometry.dispose();
+      shadowGeometry.dispose();
+      shadowMaterial.dispose();
       markerGeometry.dispose();
       markerMaterial.dispose();
       trunkGeometry.dispose();
