@@ -453,7 +453,14 @@ export function createThreeTerrainScene(state: GameState) {
     side: THREE.DoubleSide,
     roughness: 1,
   });
-  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, 1800);
+  const vegetationDensity = (x: number, z: number) => {
+    const broad = noise(x * 0.065 + 13, z * 0.065 - 7);
+    const fine = noise(x * 0.19, z * 0.19);
+    const distance = Math.hypot(x - terrain.home.x, z - terrain.home.z);
+    return THREE.MathUtils.smoothstep(broad * 0.75 + fine * 0.25, 0.27, 0.72) *
+      THREE.MathUtils.smoothstep(distance, 8, 18);
+  };
+  const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, 5400);
   const dummy = new THREE.Object3D();
   let count = 0;
   let randomSeed = state.mapGeneration?.seed ?? 6842;
@@ -461,7 +468,7 @@ export function createThreeTerrainScene(state: GameState) {
     randomSeed = (Math.imul(randomSeed, 1664525) + 1013904223) >>> 0;
     return randomSeed / 4294967296;
   };
-  for (let i = 0; i < 1800; i++) {
+  for (let i = 0; i < 5400; i++) {
     const x = terrain.home.x + (random() - 0.5) * 96;
     const z = terrain.home.z + (random() - 0.5) * 96;
     if (!isWorldPointRevealed(state, x, z)) continue;
@@ -472,9 +479,11 @@ export function createThreeTerrainScene(state: GameState) {
         Math.abs(tile.center.z - z) < tile.size / 2,
     );
     if (sector?.biome !== 'plain' && sector?.biome !== 'forest') continue;
+    const density = vegetationDensity(x, z);
+    if (random() > 0.15 + density * 0.85) continue;
     dummy.position.set(x, groundHeight(x, z) + 0.015, z);
     dummy.rotation.set(0, random() * Math.PI * 2, 0);
-    dummy.scale.setScalar(0.65 + random() * 0.8);
+    dummy.scale.set(0.85 + random() * 0.65, 0.55 + density * 1.15 + random() * 0.35, 0.85 + random() * 0.65);
     dummy.updateMatrix();
     grass.setMatrixAt(count, dummy.matrix);
     grass.setColorAt(count, new THREE.Color().setHSL(0.21 + random() * 0.08, 0.25, 0.55 + random() * 0.2));
@@ -501,7 +510,7 @@ export function createThreeTerrainScene(state: GameState) {
     const biome = sector?.biome;
     if (!biome || biome === 'sea' || biome === 'river') continue;
     const density = biome === 'forest' ? 0.8 : biome === 'wetland' ? 0.65 : biome === 'plain' ? 0.3 : 0.18;
-    if (random() > density || noise(x * 0.13, z * 0.13) < 0.38) continue;
+    if (random() > density * (0.25 + vegetationDensity(x, z) * 1.5)) continue;
     const tall = biome === 'wetland';
     dummy.position.set(x, groundHeight(x, z) + (tall ? 0.35 : 0.16), z);
     dummy.rotation.set(0, random() * Math.PI * 2, 0);
@@ -543,7 +552,7 @@ export function createThreeTerrainScene(state: GameState) {
     if (!isWorldPointRevealed(state, x, z) || Math.hypot(x - terrain.home.x, z - terrain.home.z) < 10) continue;
     const sector = terrain.sectors.find((tile) => Math.abs(tile.center.x - x) < tile.size / 2 && Math.abs(tile.center.z - z) < tile.size / 2);
     if (sector?.biome !== 'forest' && sector?.biome !== 'wetland' && sector?.biome !== 'plain') continue;
-    if (sector.biome === 'plain' && hash(i, 617) > 0.22) continue;
+    if (sector.biome === 'plain' && hash(i, 617) > 0.15 + vegetationDensity(x, z) * 0.35) continue;
     dummy.position.set(x, groundHeight(x, z) + 0.02, z);
     dummy.rotation.set(0, hash(i, 619) * Math.PI * 2, 0);
     dummy.scale.setScalar(0.65 + hash(i, 623) * 0.8);
