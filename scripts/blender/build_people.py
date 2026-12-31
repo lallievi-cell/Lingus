@@ -254,3 +254,22 @@ for side in (-1, 1):
 oval("VariantKnot_Back", (0, 0.155, 1.75), (0.085, 0.08, 0.085), hair)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "person-prototype.glb").resolve()), export_format="GLB")
+
+# Elder female retains the braided silhouette and articulated joint hierarchy.
+bpy.ops.wm.open_mainfile(filepath=str((out / "person-female.blend").resolve()))
+hair = bpy.data.materials["Dark hair"]
+hide = bpy.data.materials["Tanned hide"]
+hair.diffuse_color = (0.32, 0.30, 0.26, 1)
+hair.node_tree.nodes.get("Principled BSDF").inputs["Base Color"].default_value = hair.diffuse_color
+for obj in bpy.context.scene.objects:
+    if obj.type == "MESH" and obj.name.startswith("Continuous skin sculpt"):
+        world = obj.matrix_world.copy()
+        inv = world.inverted()
+        for vertex in obj.data.vertices:
+            p = world @ vertex.co
+            if 1.55 < p.z < 1.68:
+                p.x *= 0.94
+                vertex.co = inv @ p
+oval("Elder shoulder mantle", (0, 0.035, 1.29), (0.25, 0.165, 0.105), hide)
+bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-elder-female.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out / "person-elder-female.glb").resolve()), export_format="GLB")
