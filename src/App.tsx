@@ -2985,6 +2985,10 @@ function App() {
               </ul>
             </div>
             <div className="opening-setup">
+              <div className="opening-setup-heading">
+                <span>CAPITOLO I</span>
+                <h2>Una nuova storia</h2>
+              </div>
               <h3>Modalità di gioco</h3>
               <ModePicker
                 value={newMode}
