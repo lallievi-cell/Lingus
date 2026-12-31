@@ -25,6 +25,25 @@ export function createThreeTerrainScene(state: GameState) {
 
   const geometry = new THREE.PlaneGeometry(1, 1, 32, 32);
   geometry.rotateX(-Math.PI / 2);
+  // A small deterministic pigment texture is shared across revealed land.
+  const textureSize = 128;
+  const pigment = new Uint8Array(textureSize * textureSize * 4);
+  for (let y = 0; y < textureSize; y++) {
+    for (let x = 0; x < textureSize; x++) {
+      const index = (y * textureSize + x) * 4;
+      const grain = ((Math.imul(x + 1, 374761393) ^ Math.imul(y + 1, 668265263)) >>> 0) % 29;
+      const wash = 12 * Math.sin((x + y) * Math.PI / 16);
+      const value = Math.round(215 + grain + wash);
+      pigment.set([value, value, Math.round(value * 0.94), 255], index);
+    }
+  }
+  const pigmentTexture = new THREE.DataTexture(pigment, textureSize, textureSize);
+  pigmentTexture.wrapS = pigmentTexture.wrapT = THREE.RepeatWrapping;
+  pigmentTexture.repeat.set(8, 8);
+  pigmentTexture.magFilter = THREE.LinearFilter;
+  pigmentTexture.minFilter = THREE.LinearMipmapLinearFilter;
+  pigmentTexture.generateMipmaps = true;
+  pigmentTexture.needsUpdate = true;
   const materials = new Map<number, THREE.MeshStandardMaterial>();
   const positions = geometry.getAttribute('position');
   const colors = new Float32Array(positions.count * 3);
@@ -39,7 +58,12 @@ export function createThreeTerrainScene(state: GameState) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
     if (!material) {
-      material = new THREE.MeshStandardMaterial({ color, roughness: 0.95, vertexColors: sector.biome !== null });
+      material = new THREE.MeshStandardMaterial({
+        color,
+        roughness: 0.95,
+        vertexColors: sector.biome !== null,
+        map: sector.biome === 'plain' || sector.biome === 'forest' ? pigmentTexture : null,
+      });
       materials.set(color, material);
     }
     const mesh = new THREE.Mesh(geometry, material);
@@ -150,6 +174,7 @@ export function createThreeTerrainScene(state: GameState) {
     camera,
     dispose() {
       geometry.dispose();
+      pigmentTexture.dispose();
       grass.dispose();
       grassGeometry.dispose();
       grassMaterial.dispose();
