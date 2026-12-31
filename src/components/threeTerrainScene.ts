@@ -34,7 +34,8 @@ export function createThreeTerrainScene(state: GameState) {
   sun.shadow.camera.top = 55;
   sun.shadow.camera.bottom = -55;
   sun.shadow.camera.far = 160;
-  sun.shadow.normalBias = 0.035;
+  sun.shadow.normalBias = 0.018;
+  sun.shadow.bias = -0.00015;
   scene.add(sun);
   scene.fog = new THREE.FogExp2(0xbcc9b9, 0.0025);
 
@@ -412,20 +413,33 @@ export function createThreeTerrainScene(state: GameState) {
     }
   }
 
-  const shadowGeometry = new THREE.CircleGeometry(1, 24);
+  const shadowGeometry = new THREE.PlaneGeometry(2, 2);
   shadowGeometry.rotateX(-Math.PI / 2);
+  const contactPixels = new Uint8Array(64 * 64 * 4);
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 64; x++) {
+      const r = Math.hypot((x - 31.5) / 31.5, (y - 31.5) / 31.5);
+      const alpha = Math.pow(Math.max(0, 1 - r), 2);
+      contactPixels.set([255, 255, 255, Math.round(alpha * 255)], (y * 64 + x) * 4);
+    }
+  }
+  const contactTexture = new THREE.DataTexture(contactPixels, 64, 64);
+  contactTexture.magFilter = THREE.LinearFilter;
+  contactTexture.minFilter = THREE.LinearFilter;
+  contactTexture.needsUpdate = true;
   const shadowMaterial = new THREE.MeshBasicMaterial({
-    color: 0x263320,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
+    color: 0x253029, map: contactTexture, transparent: true, opacity: 0.62,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
   });
-  for (const unit of state.units) {
-    if (!isWorldPointRevealed(state, unit.x, unit.y)) continue;
+  const contactShadows = new Map<string, THREE.Mesh>();
+  for (const { anchor, unit } of people) {
     const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
-    shadow.position.set(unit.x, groundHeight(unit.x, unit.y) + 0.025, unit.y);
-    shadow.scale.set(0.9, 1, 0.65);
+    shadow.position.set(anchor.position.x, anchor.position.y + 0.035, anchor.position.z);
+    const size = unit.age < 5 ? 0.65 : 0.95;
+    shadow.scale.set(size, 1, size * 0.8);
+    shadow.visible = anchor.visible;
     scene.add(shadow);
+    contactShadows.set(unit.id, shadow);
   }
 
   // Decorative grass is deliberately non-interactive and never represents resources.
@@ -1278,6 +1292,12 @@ export function createThreeTerrainScene(state: GameState) {
     },
     animateUnits(dt: number) {
       let changed = animateWeather(dt);
+      for (const { anchor, unit } of people) {
+        const shadow = contactShadows.get(unit.id);
+        if (!shadow) continue;
+        shadow.visible = anchor.visible;
+        shadow.position.set(anchor.position.x, groundHeight(anchor.position.x, anchor.position.z) + 0.035, anchor.position.z);
+      }
       const blend = 1 - Math.exp(-12 * Math.min(dt, 0.1));
       for (const { anchor, unit } of people) {
         const destination = destinations.get(unit.id);
@@ -1381,6 +1401,7 @@ export function createThreeTerrainScene(state: GameState) {
       grass.dispose();
       grassGeometry.dispose();
       grassMaterial.dispose();
+      contactTexture.dispose();
       shadowGeometry.dispose();
       shadowMaterial.dispose();
       markerGeometry.dispose();
