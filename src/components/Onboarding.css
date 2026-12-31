@@ -637,3 +637,47 @@
     }
   }
 }
+
+/* UX1.1e: unify the opening frame, glyph strip and setup surfaces. */
+.app .modal.welcome-modal .opening-story {
+  border-right: 1px solid #8e80634d;
+}
+.opening-cover::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 1px solid #e7bd7d40;
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: -1;
+}
+.opening-cover {
+  position: relative;
+}
+.opening-words {
+  background: linear-gradient(180deg, #253b30, #1c3028);
+}
+.app .modal.welcome-modal .opening-words li {
+  letter-spacing: 0.02em;
+}
+.app .modal.welcome-modal .opening-words svg {
+  filter: drop-shadow(0 1px 3px #101e1866);
+}
+.opening-setup {
+  background: linear-gradient(145deg, #faf5e966, transparent 60%);
+}
+.app[data-contrast='high'] .modal.welcome-modal .opening-words {
+  background: var(--opening-ink);
+}
+.app[data-contrast='high'] .modal.welcome-modal .opening-setup {
+  background: var(--opening-paper);
+}
+@media (max-width: 740px) {
+  .app .modal.welcome-modal .opening-story {
+    border-right: 0;
+    border-bottom: 1px solid var(--opening-line);
+  }
+  .opening-cover::after {
+    inset: 6px;
+  }
+}
