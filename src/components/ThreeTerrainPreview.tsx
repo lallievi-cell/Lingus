@@ -6,6 +6,14 @@ import { createThreeTerrainScene } from './threeTerrainScene';
 
 export function ThreeTerrainPreview({ state }: { state: GameState }) {
   const host = useRef<HTMLDivElement>(null);
+  const initialState = useRef(state);
+  const liveScene = useRef<ReturnType<typeof createThreeTerrainScene> | null>(null);
+  const redraw = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    liveScene.current?.updateUnits(state);
+    redraw.current?.();
+  }, [state]);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {
@@ -18,7 +26,8 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
       setUnavailable(true);
       return;
     }
-    const terrain = createThreeTerrainScene(state);
+    const terrain = createThreeTerrainScene(initialState.current);
+    liveScene.current = terrain;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
@@ -27,7 +36,7 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
     renderer.domElement.style.touchAction = 'none';
     element.appendChild(renderer.domElement);
     const controls = new OrbitControls(terrain.camera, renderer.domElement);
-    controls.target.set(state.home.x, 0, state.home.y);
+    controls.target.set(initialState.current.home.x, 0, initialState.current.home.y);
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
     controls.minDistance = 12;
@@ -51,6 +60,7 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
       frame = window.requestAnimationFrame(animate);
     };
     const draw = () => renderer.render(terrain.scene, terrain.camera);
+    redraw.current = draw;
     controls.addEventListener('change', draw);
     animate();
     const observer = new ResizeObserver(render);
@@ -68,6 +78,8 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
 
     return () => {
       mounted = false;
+      liveScene.current = null;
+      redraw.current = null;
       observer.disconnect();
       window.cancelAnimationFrame(frame);
       controls.removeEventListener('change', draw);
@@ -77,7 +89,7 @@ export function ThreeTerrainPreview({ state }: { state: GameState }) {
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [state]);
+  }, []);
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>

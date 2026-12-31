@@ -357,6 +357,15 @@ export function createThreeTerrainScene(state: GameState) {
     scene,
     camera,
     assetsReady: Promise.all([treesReady, peopleReady]),
+    updateUnits(next: GameState) {
+      const byId = new Map(next.units.map((unit) => [unit.id, unit]));
+      for (const { anchor, unit } of people) {
+        const current = byId.get(unit.id);
+        anchor.visible = !!current && isWorldPointRevealed(next, current.x, current.y);
+        if (!current || !anchor.visible) continue;
+        anchor.position.set(current.x, groundHeight(current.x, current.y), current.y);
+      }
+    },
     dispose() {
       disposed = true;
       trees.forEach(({ anchor }) => disposeModel(anchor));
