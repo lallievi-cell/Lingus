@@ -570,6 +570,52 @@ export function createThreeTerrainScene(state: GameState) {
   flowers.count=flowerCount;
   scene.add(flowers);
 
+  // Reed clusters: tapered blades and brown seed heads in wetland and river margins.
+  const reedPositions: number[] = [];
+  const reedColors: number[] = [];
+  const reedGreen = new THREE.Color(0x687d42);
+  const reedBrown = new THREE.Color(0x785633);
+  const reedTriangle = (a: number[], b: number[], c: number[], color: THREE.Color) => {
+    reedPositions.push(...a, ...b, ...c);
+    for (let i = 0; i < 3; i++) reedColors.push(color.r, color.g, color.b);
+  };
+  for (let i = 0; i < 7; i++) {
+    const angle = i * 2.39996;
+    const x = Math.cos(angle) * 0.12;
+    const z = Math.sin(angle) * 0.12;
+    const h = 0.65 + hash(i, 831) * 0.65;
+    const dx = Math.cos(angle) * 0.12;
+    const dz = Math.sin(angle) * 0.12;
+    reedTriangle([x-0.018,0,z],[x+0.018,0,z],[x+dx,h,z+dz],reedGreen);
+    reedTriangle([x,0,z-0.018],[x,0,z+0.018],[x+dx,h,z+dz],reedGreen);
+    reedTriangle([x+dx-0.035,h-0.14,z+dz],[x+dx+0.035,h-0.14,z+dz],[x+dx,h+0.035,z+dz],reedBrown);
+    reedTriangle([x+dx,h-0.14,z+dz-0.035],[x+dx,h-0.14,z+dz+0.035],[x+dx,h+0.035,z+dz],reedBrown);
+  }
+  const reedGeometry = new THREE.BufferGeometry();
+  reedGeometry.setAttribute('position',new THREE.Float32BufferAttribute(reedPositions,3));
+  reedGeometry.setAttribute('color',new THREE.Float32BufferAttribute(reedColors,3));
+  reedGeometry.computeVertexNormals();
+  const reedMaterial = new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:0.95});
+  const reeds = new THREE.InstancedMesh(reedGeometry,reedMaterial,360);
+  let reedCount=0;
+  for(let i=0;i<360;i++){
+    const x=terrain.home.x+(hash(i,811)-0.5)*180;
+    const z=terrain.home.z+(hash(i,813)-0.5)*180;
+    if(!isWorldPointRevealed(state,x,z)||Math.hypot(x-terrain.home.x,z-terrain.home.z)<10)continue;
+    const sector=terrain.sectors.find(tile=>Math.abs(tile.center.x-x)<tile.size/2&&Math.abs(tile.center.z-z)<tile.size/2);
+    if(!sector||sector.biome===null||sector.biome==='sea'||sector.biome==='river')continue;
+    const nearRiver=terrain.sectors.some(tile=>tile.biome==='river'&&Math.hypot(Math.max(0,Math.abs(tile.center.x-x)-tile.size/2),Math.max(0,Math.abs(tile.center.z-z)-tile.size/2))<4);
+    if(sector.biome!=='wetland'&&!nearRiver)continue;
+    if(noise(x*0.19,z*0.19)<0.42)continue;
+    dummy.position.set(x,groundHeight(x,z)+0.02,z);
+    dummy.rotation.set(0,hash(i,819)*Math.PI*2,0);
+    dummy.scale.setScalar(0.65+hash(i,823)*0.65);
+    dummy.updateMatrix();
+    reeds.setMatrixAt(reedCount++,dummy.matrix);
+  }
+  reeds.count=reedCount;
+  scene.add(reeds);
+
   // Small non-interactive forest-floor debris, distinct from collectible nodes.
   const debrisGeometry = new THREE.IcosahedronGeometry(0.13, 0);
   const debrisMaterial = new THREE.MeshStandardMaterial({ color: 0x82775c, roughness: 1 });
@@ -912,6 +958,7 @@ export function createThreeTerrainScene(state: GameState) {
       grass.visible = calendar.season !== 3;
       ferns.visible = calendar.season !== 3;
       flowers.visible = calendar.season === 0 || calendar.season === 1;
+      reedMaterial.color.setHex(calendar.season >= 2 ? 0xb9a579 : 0xffffff);
       fernMaterial.color.setHex(calendar.season === 2 ? 0xc8ad72 : 0xffffff);
       shrubMaterial.color.copy(leafTints[calendar.season]);
       for (const [color, material] of materials) {
@@ -1194,6 +1241,9 @@ export function createThreeTerrainScene(state: GameState) {
       selectionGeometry.dispose();
       selectionMaterial.dispose();
       sun.shadow.dispose();
+      reeds.dispose();
+      reedGeometry.dispose();
+      reedMaterial.dispose();
       flowers.dispose();
       flowerGeometry.dispose();
       flowerMaterial.dispose();
