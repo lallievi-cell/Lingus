@@ -379,7 +379,8 @@ for (const viewport of [
       await expectTappable(control, viewport);
       expect((await control.boundingBox())!.width).toBeGreaterThanOrEqual(43.5);
     }
-    await expect(page.locator('.mobile-voice')).toContainText('3/3');
+    await expect(page.locator('.mobile-voice')).toContainText('Piena');
+    await expect(page.locator('.mobile-voice')).not.toContainText(/\d/);
     expect((await page.locator('.map-frame').boundingBox())!.height).toBeGreaterThanOrEqual(100);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
       true,

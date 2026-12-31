@@ -167,7 +167,7 @@ test('quick group selection, echoes and keyboard controls affect real orders', a
   await expect(
     page
       .getByRole('status')
-      .filter({ hasText: 'Il gruppo comprende gli adulti entro 15 m dal punto scelto.' }),
+      .filter({ hasText: 'Il gruppo comprende gli adulti vicini al punto scelto.' }),
   ).toBeVisible();
   await page.getByRole('button', { name: /^Gruppo:/ }).click();
   await page.getByRole('button', { name: /^Andare:/ }).click();
