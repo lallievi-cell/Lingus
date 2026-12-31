@@ -199,3 +199,26 @@ oval("Braid binding", (0, 0.14, 1.20), (0.043, 0.042, 0.018), belt)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-female.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out / "person-female.glb").resolve()), export_format="GLB")
 
+
+# Child proportions derived from the adult base, with articulated pivots retained.
+bpy.ops.wm.open_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
+for obj in list(bpy.context.scene.objects):
+    if obj.type != "MESH":
+        continue
+    if obj.name.startswith(("Continuous skin sculpt", "Hair cap", "Swept hair lock", "Back hair", "Nose", "Ear", "Eye", "Mouth", "Eyebrow")):
+        # Apply the same head-centered affine transformation to each facial part.
+        world = obj.matrix_world.copy()
+        inv = world.inverted()
+        for vertex in obj.data.vertices:
+            p = world @ vertex.co
+            if p.z > 1.49:
+                p.x *= 1.16
+                p.y *= 1.12
+                p.z = 1.49 + (p.z - 1.49) * 1.12
+                vertex.co = inv @ p
+    elif obj.name.startswith("Tailored hide tunic"):
+        for vertex in obj.data.vertices:
+            vertex.co.x *= 0.88
+            vertex.co.y *= 0.91
+bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-child.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out / "person-child.glb").resolve()), export_format="GLB")
