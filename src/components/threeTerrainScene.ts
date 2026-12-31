@@ -1177,6 +1177,23 @@ export function createThreeTerrainScene(state: GameState) {
           }
         });
         tree.scale.set(0.78 + hash(index, 71) * 0.42, 0.82 + hash(index, 73) * 0.38, 0.8 + hash(index, 79) * 0.4);
+        // Match the distant silhouette to the species and season.
+        const distantCrown = fallback.children[1];
+        if (distantCrown instanceof THREE.Mesh) {
+          distantCrown.material = crownMaterial.clone();
+          const distantMaterial = distantCrown.material as THREE.MeshStandardMaterial;
+          if (evergreen) {
+            distantCrown.geometry = new THREE.ConeGeometry(2.0, 4.7, 9);
+            distantCrown.position.y = 4.4;
+            distantCrown.scale.set(1, 1, 1);
+            evergreenMaterials.set(distantMaterial, distantMaterial.color.clone());
+          } else {
+            distantCrown.position.y = 4.5;
+            distantCrown.scale.set(1.05, 0.75, 1);
+            leafMaterials.set(distantMaterial, distantMaterial.color.clone());
+          }
+          seasonalCrowns.push({ mesh: distantCrown, evergreen, seed: 1 });
+        }
         // Keep the original cheap procedural tree as a distant LOD.
         const lod = new THREE.LOD();
         lod.addLevel(tree, 0, 0.12);
@@ -1442,6 +1459,8 @@ export function createThreeTerrainScene(state: GameState) {
       trunkMaterial.dispose();
       crownMaterial.dispose();
       rockMaterial.dispose();
+      leafMaterials.forEach((_original, material) => material.dispose());
+      evergreenMaterials.forEach((_original, material) => material.dispose());
       materials.forEach((material) => material.dispose());
       scene.clear();
     },
