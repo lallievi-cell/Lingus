@@ -26,3 +26,44 @@
   line-height: 1.5;
   font-size: 12px;
 }
+
+/* UX1.5a: a discovery is a distinct moment, not a routine management panel. */
+.app:not([data-contrast='high']) .spark-modal .modal-symbol {
+  color: #e7bd7d;
+  background: #1c3028;
+  border: 1px solid #a3713d;
+  border-radius: 50%;
+}
+.app:not([data-contrast='high']) .spark-modal .spark-context {
+  color: #4b594b;
+  font-weight: 650;
+}
+.app:not([data-contrast='high']) .spark-modal blockquote {
+  background: #eee7d8;
+  color: #25372e;
+  border-inline-start: 3px solid #a3713d;
+  border-radius: 0 8px 8px 0;
+}
+.app:not([data-contrast='high']) .spark-modal .puzzle-slot.filled {
+  background: #e2ead8;
+  border-color: #628f69;
+}
+.app .spark-modal :is(button, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .app .spark-modal .modal-symbol {
+    animation: discovery-emblem-arrival 480ms ease-out both;
+  }
+}
+@keyframes discovery-emblem-arrival {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
