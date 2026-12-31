@@ -18,8 +18,8 @@ export function createThreeTerrainScene(state: GameState) {
   const terrain = projectTerrain(state);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbcc9b9);
-  scene.add(new THREE.HemisphereLight(0xfff1d6, 0x455b52, 2));
-  const sun = new THREE.DirectionalLight(0xffe1b5, 2.5);
+  scene.add(new THREE.HemisphereLight(0xfff1d6, 0x455b52, 1.35));
+  const sun = new THREE.DirectionalLight(0xffe1b5, 1.8);
   sun.position.set(-100, 180, -80);
   scene.add(sun);
 
@@ -52,6 +52,30 @@ export function createThreeTerrainScene(state: GameState) {
   }
   scene.add(markers);
 
+  // Neutral natural silhouettes do not expose quantities or unknown resource names.
+  const trunkGeometry = new THREE.CylinderGeometry(0.35, 0.55, 5, 7);
+  const crownGeometry = new THREE.IcosahedronGeometry(3, 1);
+  const rockGeometry = new THREE.IcosahedronGeometry(1.2, 0);
+  const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x65523b, roughness: 1 });
+  const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x45613c, roughness: 1 });
+  const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x969184, roughness: 1 });
+  for (const entity of state.entities) {
+    if (!isWorldPointRevealed(state, entity.x, entity.y)) continue;
+    if (entity.kind === 'tree' && entity.amount > 0) {
+      const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+      trunk.position.set(entity.x, 2.5, entity.y);
+      const crown = new THREE.Mesh(crownGeometry, crownMaterial);
+      crown.position.set(entity.x, 6, entity.y);
+      crown.scale.set(1, 1.25, 1);
+      scene.add(trunk, crown);
+    } else if (entity.kind === 'stone' || entity.kind === 'ore') {
+      const rock = new THREE.Mesh(rockGeometry, rockMaterial);
+      rock.position.set(entity.x, 0.65, entity.y);
+      rock.scale.set(1.4, 0.7, 1);
+      scene.add(rock);
+    }
+  }
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, terrain.size * 4);
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
@@ -63,6 +87,12 @@ export function createThreeTerrainScene(state: GameState) {
       geometry.dispose();
       markerGeometry.dispose();
       markerMaterial.dispose();
+      trunkGeometry.dispose();
+      crownGeometry.dispose();
+      rockGeometry.dispose();
+      trunkMaterial.dispose();
+      crownMaterial.dispose();
+      rockMaterial.dispose();
       materials.forEach((material) => material.dispose());
       scene.clear();
     },
