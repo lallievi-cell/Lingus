@@ -491,6 +491,46 @@ export function createThreeTerrainScene(state: GameState) {
   shrubs.count = shrubCount;
   scene.add(shrubs);
 
+  // Low-poly fern fronds with paired leaflets, batched into one instanced mesh.
+  const fernVertices: number[] = [];
+  for (let frond = 0; frond < 6; frond++) {
+    const angle = frond * Math.PI / 3;
+    const dx = Math.cos(angle), dz = Math.sin(angle);
+    for (let j = 1; j <= 6; j++) {
+      const t = j / 7;
+      const r = t * 0.62;
+      const y = Math.sin(t * Math.PI * 0.85) * 0.46;
+      const width = Math.sin(t * Math.PI) * 0.13;
+      for (const side of [-1, 1]) {
+        fernVertices.push(dx * r, y, dz * r,
+          dx * (r + 0.08) - dz * width * side, y + 0.035, dz * (r + 0.08) + dx * width * side,
+          dx * (r + 0.12), y + 0.025, dz * (r + 0.12));
+      }
+    }
+  }
+  const fernGeometry = new THREE.BufferGeometry();
+  fernGeometry.setAttribute('position', new THREE.Float32BufferAttribute(fernVertices, 3));
+  fernGeometry.computeVertexNormals();
+  const fernMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, side: THREE.DoubleSide, roughness: 0.9 });
+  const ferns = new THREE.InstancedMesh(fernGeometry, fernMaterial, 300);
+  let fernCount = 0;
+  for (let i = 0; i < 300; i++) {
+    const x = terrain.home.x + (hash(i, 611) - 0.5) * 100;
+    const z = terrain.home.z + (hash(i, 613) - 0.5) * 100;
+    if (!isWorldPointRevealed(state, x, z) || Math.hypot(x - terrain.home.x, z - terrain.home.z) < 10) continue;
+    const sector = terrain.sectors.find((tile) => Math.abs(tile.center.x - x) < tile.size / 2 && Math.abs(tile.center.z - z) < tile.size / 2);
+    if (sector?.biome !== 'forest' && sector?.biome !== 'wetland' && sector?.biome !== 'plain') continue;
+    if (sector.biome === 'plain' && hash(i, 617) > 0.22) continue;
+    dummy.position.set(x, groundHeight(x, z) + 0.02, z);
+    dummy.rotation.set(0, hash(i, 619) * Math.PI * 2, 0);
+    dummy.scale.setScalar(0.65 + hash(i, 623) * 0.8);
+    dummy.updateMatrix();
+    ferns.setMatrixAt(fernCount, dummy.matrix);
+    ferns.setColorAt(fernCount++, new THREE.Color(0x698b47).multiplyScalar(0.75 + hash(i, 627) * 0.3));
+  }
+  ferns.count = fernCount;
+  scene.add(ferns);
+
   // Small non-interactive forest-floor debris, distinct from collectible nodes.
   const debrisGeometry = new THREE.IcosahedronGeometry(0.13, 0);
   const debrisMaterial = new THREE.MeshStandardMaterial({ color: 0x82775c, roughness: 1 });
@@ -831,6 +871,8 @@ export function createThreeTerrainScene(state: GameState) {
       foliageSeason = calendar.season;
       grassMaterial.color.copy(grassTints[calendar.season]);
       grass.visible = calendar.season !== 3;
+      ferns.visible = calendar.season !== 3;
+      fernMaterial.color.setHex(calendar.season === 2 ? 0xc8ad72 : 0xffffff);
       shrubMaterial.color.copy(leafTints[calendar.season]);
       for (const [color, material] of materials) {
         if (color === biomeColors.plain || color === biomeColors.forest)
@@ -1112,6 +1154,9 @@ export function createThreeTerrainScene(state: GameState) {
       selectionGeometry.dispose();
       selectionMaterial.dispose();
       sun.shadow.dispose();
+      ferns.dispose();
+      fernGeometry.dispose();
+      fernMaterial.dispose();
       shrubs.dispose();
       shrubGeometry.dispose();
       shrubMaterial.dispose();
