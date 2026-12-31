@@ -1212,16 +1212,18 @@ export function createThreeTerrainScene(state: GameState) {
     personLoader.loadAsync(new URL('art/3d/person-female.glb?v=9771b86', document.baseURI).href).catch(() => null),
     personLoader.loadAsync(new URL('art/3d/person-child.glb?v=48e94e9', document.baseURI).href).catch(() => null),
     personLoader.loadAsync(new URL('art/3d/person-elder.glb?v=39ef429', document.baseURI).href).catch(() => null),
-  ]).then(([{ scene: model }, female, child, elder]) => {
+    personLoader.loadAsync(new URL('art/3d/person-elder-female.glb?v=dc8cf6d', document.baseURI).href).catch(() => null),
+  ]).then(([{ scene: model }, female, child, elder, elderFemale]) => {
       if (disposed || people.length === 0) {
         disposeModel(model);
         if (female) disposeModel(female.scene);
         if (child) disposeModel(child.scene);
         if (elder) disposeModel(elder.scene);
+        if (elderFemale) disposeModel(elderFemale.scene);
         return;
       }
       people.forEach(({ anchor, fallback, unit }, index) => {
-        const person = (unit.age < 5 && child ? child.scene : unit.age >= 14 && elder && unit.sex !== 'F' ? elder.scene : unit.sex === 'F' && female ? female.scene : model).clone(true);
+        const person = (unit.age < 5 && child ? child.scene : unit.age >= 14 && unit.sex === 'F' && elderFemale ? elderFemale.scene : unit.age >= 14 && elder && unit.sex !== 'F' ? elder.scene : unit.sex === 'F' && female ? female.scene : model).clone(true);
         person.rotation.y = 0;
         anchor.rotation.y = index * 2.39996;
         const identity = Array.from(unit.id).reduce((value, char) => Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
