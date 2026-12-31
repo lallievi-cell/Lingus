@@ -703,6 +703,55 @@ export function createThreeTerrainScene(state: GameState) {
     anchor.add(bundle);
     bundles.set(unit.id, bundle);
   }
+  const skyUniforms = {
+    horizon: { value: new THREE.Color(0xbcc9b9) },
+    zenith: { value: new THREE.Color(0x779eb5) },
+    cloudAmount: { value: 0.35 },
+    clock: { value: 0 },
+  };
+  const skyGeometry = new THREE.SphereGeometry(1, 32, 16);
+  const skyMaterial = new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 skyDirection;
+      void main() {
+        skyDirection = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 horizon;
+      uniform vec3 zenith;
+      uniform float cloudAmount;
+      uniform float clock;
+      varying vec3 skyDirection;
+      float hashSky(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+      float cloudNoise(vec2 p) {
+        vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(hashSky(i),hashSky(i+vec2(1,0)),f.x),mix(hashSky(i+vec2(0,1)),hashSky(i+vec2(1,1)),f.x),f.y);
+      }
+      void main() {
+        vec3 d=normalize(skyDirection);
+        float height=max(0.0,d.y);
+        vec3 color=mix(horizon,zenith,smoothstep(0.0,0.85,height));
+        vec2 p=d.xz/max(0.12,height)*2.8+vec2(clock*0.012,clock*0.004);
+        float n=cloudNoise(p)*0.55+cloudNoise(p*2.03)*0.3+cloudNoise(p*4.11)*0.15;
+        float cloud=smoothstep(0.82-cloudAmount*0.55,0.97-cloudAmount*0.45,n)*smoothstep(0.04,0.3,height);
+        color=mix(color,mix(horizon,vec3(0.78,0.81,0.82),0.38),cloud*0.7);
+        gl_FragColor=vec4(color,1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const skyDome = new THREE.Mesh(skyGeometry, skyMaterial);
+  skyDome.position.set(terrain.home.x, 0, terrain.home.z);
+  skyDome.scale.setScalar(terrain.size * 1.6);
+  skyDome.renderOrder = -100;
+  skyDome.frustumCulled = false;
+  scene.add(skyDome);
   const skyDay = new THREE.Color(0xbcc9b9);
   const skyDusk = new THREE.Color(0xe4a17c);
   const skyNight = new THREE.Color(0x26374c);
@@ -883,6 +932,7 @@ export function createThreeTerrainScene(state: GameState) {
   grassMaterial.needsUpdate = true;
   const animateWeather = (dt: number) => {
     windTime += Math.min(dt, 0.1);
+    skyUniforms.clock.value = windTime;
     snowCover.value += (snowTarget - snowCover.value) * (1 - Math.exp(-Math.min(dt, 0.1) * (snowTarget > snowCover.value ? 0.45 : 0.18)));
     groundWetness.value += (wetTarget - groundWetness.value) * (1 - Math.exp(-Math.min(dt, 0.1) * (wetTarget ? 0.8 : 0.12)));
     puddles.visible = groundWetness.value > 0.08;
@@ -965,6 +1015,9 @@ export function createThreeTerrainScene(state: GameState) {
     if (blizzard) sky.lerp(blizzardSky, 0.68);
     if (drought) sky.lerp(droughtSky, 0.35);
     (scene.background as THREE.Color).copy(sky);
+    skyUniforms.horizon.value.copy(sky);
+    skyUniforms.zenith.value.copy(skyNight).lerp(new THREE.Color(0x729ab8), daylightFactor).lerp(sky, storm || blizzard ? 0.85 : 0.18);
+    skyUniforms.cloudAmount.value = blizzard ? 0.95 : storm ? 0.9 : drought ? 0.12 : 0.38;
     fogTint.value.copy(unknownTint).lerp(sky, 0.28);
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(sky);
@@ -1287,6 +1340,8 @@ export function createThreeTerrainScene(state: GameState) {
       fallenWood.dispose();
       fallenGeometry.dispose();
       fallenMaterial.dispose();
+      skyGeometry.dispose();
+      skyMaterial.dispose();
       debris.dispose();
       debrisGeometry.dispose();
       debrisMaterial.dispose();
