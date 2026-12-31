@@ -523,6 +523,16 @@ function App() {
                   : (targetDetails?.label ?? 'Punto sulla mappa')
                 : null;
   const commandComposed = compilation.valid && !needsOrderTarget && !needsOrderVoice;
+  const commandStatus =
+    sentence.length < 2
+      ? 'draft'
+      : needsOrderTarget
+        ? 'target'
+        : needsOrderVoice
+          ? 'voice'
+          : commandComposed
+            ? 'ready'
+            : 'invalid';
   const livingUnits = game.units.filter(
     (u) => u.hp > 0 && (u.factionId === undefined || u.factionId === 'player'),
   );
@@ -2615,9 +2625,10 @@ function App() {
           className={`sentence-feedback ${sentence.length >= 2 && (!compilation.valid || needsOrderVoice) ? 'has-issue' : ''}`}
           data-draft={sentence.length >= 2 ? 'composed' : undefined}
           data-needs-target={needsOrderTarget || undefined}
+          data-command-status={commandStatus}
           aria-live="polite"
         >
-          <span className={`feedback-dot ${compilation.valid ? 'valid' : ''}`} />
+          <span className={`feedback-dot ${commandComposed ? 'valid' : ''}`} aria-hidden="true" />
           <span className="command-feedback-extended">
             {sentence.length === 0 ? 'Scegli chi agisce e cosa deve fare.' : commandFeedback}
           </span>

@@ -498,3 +498,33 @@
     filter: brightness(1.08);
   }
 }
+
+/* UX1.3d: draft feedback reports readiness, not successful execution. */
+.app:not([data-contrast='high']) .language-workbench .sentence-feedback[data-command-status='ready'] {
+  color: #c5e1b5;
+}
+.app:not([data-contrast='high'])
+  .language-workbench
+  .sentence-feedback[data-command-status='ready']
+  .command-feedback-compact {
+  color: #c5e1b5;
+}
+.app:not([data-contrast='high'])
+  .language-workbench
+  .sentence-feedback[data-command-status='ready']
+  .feedback-dot {
+  background: #a9d18f;
+  box-shadow: 0 0 0 2px #a9d18f33;
+}
+.app:not([data-contrast='high'])
+  .language-workbench
+  .sentence-feedback:is([data-command-status='target'], [data-command-status='voice'])
+  .feedback-dot {
+  background: #e7bd7d;
+}
+.app:not([data-contrast='high'])
+  .language-workbench
+  .sentence-feedback[data-command-status='invalid']
+  .feedback-dot {
+  background: #ed9c83;
+}
