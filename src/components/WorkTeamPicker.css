@@ -105,3 +105,53 @@
   color: var(--surface-ink);
   margin-bottom: 3px;
 }
+
+/* UX1.4d: group selection uses explicit, accessible roster states. */
+.app:not([data-contrast='high']) .work-team-roster label {
+  background: #faf5e9;
+  border-color: #b6aa90;
+  border-inline-start: 3px solid #b6aa90;
+}
+.app:not([data-contrast='high']) .work-team-roster label.is-chosen {
+  background: #e2ead8;
+  border-color: #628f69;
+  border-inline-start-color: #365a43;
+}
+.app:not([data-contrast='high']) .work-team-roster label.is-chosen > svg {
+  color: #365a43;
+  flex-shrink: 0;
+}
+.app .work-team-roster label:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.app .work-team-roster .person-work-status {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.app:not([data-contrast='high']) .work-team-roster .person-work-status.status-warning {
+  color: #805524;
+}
+.app:not([data-contrast='high']) .work-team-roster .person-work-status.status-danger {
+  color: #783c25;
+}
+.app:not([data-contrast='high']) .work-team-result {
+  background: #eee7d8;
+  border: 1px solid #b6aa90;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.app .work-team-presets button:focus-visible,
+.app .work-team-apply:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@media (max-width: 860px) {
+  .app .work-team-roster label {
+    min-height: 64px;
+  }
+  .app .work-team-presets button {
+    flex: 1 1 auto;
+  }
+}
