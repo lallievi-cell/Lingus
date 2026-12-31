@@ -103,6 +103,8 @@ export function createThreeTerrainScene(state: GameState) {
   groundDetail.needsUpdate = true;
   const groundWetness = { value: 0 };
   const groundSeason = { value: 0 };
+  const snowCover = { value: 0 };
+  let snowTarget = 0;
   const waterTime = { value: 0 };
   const waterWind = { value: 0.18 };
   const waterMaterials: THREE.MeshStandardMaterial[] = [];
@@ -143,10 +145,11 @@ export function createThreeTerrainScene(state: GameState) {
         material.onBeforeCompile = (shader) => {
           shader.uniforms.groundWetness = groundWetness;
           shader.uniforms.groundSeason = groundSeason;
+          shader.uniforms.snowCover = snowCover;
           shader.vertexShader = 'varying vec3 groundWorld;\n' + shader.vertexShader;
           shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
             '#include <begin_vertex>\ngroundWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
-          shader.fragmentShader = 'uniform float groundWetness; uniform float groundSeason; varying vec3 groundWorld;\n' + shader.fragmentShader;
+          shader.fragmentShader = 'uniform float groundWetness; uniform float groundSeason; uniform float snowCover; varying vec3 groundWorld;\n' + shader.fragmentShader;
           shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
             vec2 p = groundWorld.xz;
             float patch = sin(p.x * 0.73 + sin(p.y * 0.47) * 2.0) * cos(p.y * 0.64);
@@ -158,6 +161,8 @@ export function createThreeTerrainScene(state: GameState) {
               float litter = smoothstep(0.91, 0.98, grit) * smoothstep(-0.2, 0.6, patch);
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.29, 0.13, 0.045), litter * 0.6);
             }
+            float snowMask = smoothstep(0.25, 0.65, snowCover + patch * 0.18 + grit * 0.07);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.85, 0.89) * (0.93 + grit * 0.07), snowMask * 0.85);
             diffuseColor.rgb *= 1.0 - groundWetness * (0.13 + patch * 0.05);
           `);
           shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>',
@@ -702,6 +707,7 @@ export function createThreeTerrainScene(state: GameState) {
   grassMaterial.needsUpdate = true;
   const animateWeather = (dt: number) => {
     windTime += Math.min(dt, 0.1);
+    snowCover.value += (snowTarget - snowCover.value) * (1 - Math.exp(-Math.min(dt, 0.1) * (snowTarget > snowCover.value ? 0.45 : 0.18)));
     groundWetness.value += (wetTarget - groundWetness.value) * (1 - Math.exp(-Math.min(dt, 0.1) * (wetTarget ? 0.8 : 0.12)));
     puddles.visible = groundWetness.value > 0.08;
     puddleMaterial.opacity = groundWetness.value * 0.52;
@@ -775,6 +781,7 @@ export function createThreeTerrainScene(state: GameState) {
     const drought = weather.drought;
     wetTarget = storm && !blizzard ? 1 : 0;
     groundSeason.value = calendar.season;
+    snowTarget = calendar.season === 3 ? (blizzard ? 1 : 0.72) : 0;
     rain.visible = storm && !blizzard;
     snow.visible = blizzard;
     windStrength = blizzard ? 1.1 : storm ? 0.85 : drought ? 0.3 : 0.18;
@@ -816,12 +823,6 @@ export function createThreeTerrainScene(state: GameState) {
         if (!original) continue;
         for (let i = 0; i < attribute.count; i++) {
           tint.fromArray(original, i * 3);
-          if (calendar.season === 3) {
-            const position = mesh.geometry.getAttribute('position');
-            const x = mesh.position.x + position.getX(i) * mesh.scale.x;
-            const z = mesh.position.z + position.getZ(i) * mesh.scale.z;
-            tint.lerp(snowColor, THREE.MathUtils.smoothstep(noise(x * 0.12, z * 0.12), 0.2, 0.7) * 0.88);
-          }
           attribute.setXYZ(i, tint.r, tint.g, tint.b);
         }
         attribute.needsUpdate = true;
