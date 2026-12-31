@@ -1,19 +1,19 @@
 /* The map is the stage. Dark controls frame it, while reading surfaces
    keep ink, paper and the material of the current era. */
 .app {
-  --field-action: #e0b475;
-  --field-action-hover: #ecc48f;
+  --field-action: #e7bd7d;
+  --field-action-hover: #f0cd94;
   --field-action-ink: #2c241a;
   --control-radius: 6px;
   --panel-radius: 8px;
 }
 
 .app:not([data-contrast='high']) {
-  --hud-surface: color-mix(in srgb, #222824 85%, var(--ui-shadow));
+  --hud-surface: color-mix(in srgb, #1c3028 82%, var(--ui-shadow));
   --hud-raised: color-mix(in srgb, var(--hud-surface) 78%, #a29d84);
   --hud-ink: #fcf2dc;
   --hud-muted: #d4ccbb;
-  --hud-line: #736e5c;
+  --hud-line: #81765e;
   --surface-paper: color-mix(in srgb, var(--ui-panel) 58%, #f8f1e5);
   --surface-ink: #252a24;
   --surface-muted: #565b50;
@@ -84,9 +84,9 @@
 
 @media (min-width: 1024px) {
   .app .game-layout {
-    grid-template-columns: minmax(180px, 16vw) minmax(0, 1fr) minmax(205px, 17vw);
-    padding-inline: 16px;
-    gap: 12px;
+    grid-template-columns: minmax(180px, 14vw) minmax(0, 1fr) minmax(205px, 15vw);
+    padding-inline: 8px;
+    gap: 8px;
   }
 
   .app .map-frame {
@@ -133,5 +133,26 @@
     position: absolute;
     right: 5px;
     pointer-events: none;
+  }
+}
+
+/* UX1.2a: unify the field HUD with the opening palette, without hiding controls. */
+.app:not([data-contrast='high']) :is(.topbar, .mobile-nav-bar, .map-toolbar) {
+  background-color: var(--hud-surface);
+  background-image: linear-gradient(180deg, #ffffff08, #0000000c);
+}
+.app:not([data-contrast='high']) .topbar {
+  box-shadow: inset 0 -1px var(--hud-line);
+}
+.app:not([data-contrast='high']) .brand strong {
+  color: var(--hud-ink);
+}
+.app:not([data-contrast='high']) .map-toolbar .icon-button:focus-visible {
+  outline: 2px solid var(--hud-ink);
+  outline-offset: -3px;
+}
+@media (max-width: 860px) {
+  .app:not([data-contrast='high']) .mobile-nav-btn.active {
+    background: linear-gradient(0deg, #e7bd7d20, transparent);
   }
 }
