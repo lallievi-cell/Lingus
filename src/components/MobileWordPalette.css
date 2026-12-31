@@ -8,7 +8,7 @@
     flex-direction: column;
     min-width: 0;
     width: 100%;
-    padding: 0 8px 8px;
+    padding: 0 6px 4px;
     color: #2e4834;
   }
   .app .mobile-palette-heading {
@@ -84,7 +84,7 @@
     display: flex;
     flex: 1 1 0;
     align-items: stretch;
-    gap: 6px;
+    gap: 4px;
     min-width: 0;
     padding: 2px;
     overflow-x: auto;
@@ -105,11 +105,11 @@
     justify-content: center !important;
     gap: 6px !important;
     width: auto !important;
-    min-width: 88px !important;
+    min-width: 80px !important;
     max-width: 180px !important;
     height: 48px !important;
     min-height: 48px !important;
-    padding: 5px 10px !important;
+    padding: 5px 8px !important;
     margin: 0 !important;
     border: 1px solid var(--ui-frame, #99ab8e);
     border-radius: 8px !important;
@@ -167,5 +167,34 @@
 @media (prefers-reduced-motion: reduce) {
   .app .mobile-quick-palette .word-tile {
     transition: none !important;
+  }
+}
+
+/* UX1.3c: compact contextual tokens retain full touch targets and a clear prompt. */
+@media (max-width: 860px) {
+  .app:not([data-contrast='high']) .mobile-palette-prompt strong {
+    color: #1c3028;
+  }
+  .app:not([data-contrast='high']) .palette-cue.ready {
+    background: #527452;
+    border-color: #38583c;
+  }
+  .app:not([data-contrast='high']) .mobile-palette-heading > .mobile-palette-catalog {
+    color: #1c3028;
+    box-shadow: inset 0 -2px #b6aa90;
+  }
+  .app:not([data-contrast='high']) .mobile-palette-more {
+    background: #e6d6ad;
+    border-color: #b6aa90;
+    color: #1c3028;
+  }
+  .app:not([data-contrast='high'])
+    .mobile-quick-palette
+    .word-tile.word-suggested:not(:disabled) {
+    outline: 2px solid #a3713d;
+    outline-offset: -3px;
+  }
+  .app .mobile-palette-tokens {
+    scroll-padding-inline: 2px;
   }
 }
