@@ -107,3 +107,30 @@
     overflow-y: auto;
   }
 }
+
+/* UX1.4f: urgent guidance stays distinct from ordinary advice. */
+.app:not([data-contrast='high']) .survival-advisor {
+  background: #eee7d8;
+  color: #25372e;
+  border-bottom-color: #b6aa90;
+  border-inline-start: 3px solid #628f69;
+}
+.app:not([data-contrast='high']) .survival-advisor.priority-danger {
+  background: #f7e7d6;
+  color: #783c25;
+  border-inline-start-color: #a3492e;
+}
+.app .survival-advisor .advisor-context > summary {
+  cursor: pointer;
+  line-height: 1.5;
+  padding-block: 4px;
+}
+.app .survival-advisor :is(button, summary):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.app:not([data-contrast='high']) .survival-advisor .advisor-actions button:not(:disabled) {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
