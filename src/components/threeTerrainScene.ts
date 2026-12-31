@@ -302,6 +302,7 @@ export function createThreeTerrainScene(state: GameState) {
   scene.add(orderMarks);
   const destinations = new Map<string, THREE.Vector3>();
   const gaitPhases = new Map<string, number>();
+  const liveActions = new Map<string, string>();
   let disposed = false;
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
@@ -453,6 +454,7 @@ export function createThreeTerrainScene(state: GameState) {
         const destination = destinations.get(unit.id) ?? new THREE.Vector3();
         destination.set(current.x, groundHeight(current.x, current.y), current.y);
         destinations.set(unit.id, destination);
+        liveActions.set(unit.id, current.action);
       }
     },
     animateUnits(dt: number) {
@@ -464,15 +466,22 @@ export function createThreeTerrainScene(state: GameState) {
         const dx = destination.x - anchor.position.x;
         const dz = destination.z - anchor.position.z;
         const moving = anchor.position.distanceToSquared(destination) >= 0.00001;
-        const phase = (gaitPhases.get(unit.id) ?? 0) + (moving ? Math.min(dt, 0.1) * 9 : 0);
+        const action = liveActions.get(unit.id) ?? 'idle';
+        const working = !moving && ['gathering', 'building', 'planting', 'working'].includes(action);
+        const eating = !moving && action === 'eating';
+        const rate = moving ? 9 : working ? 5 : eating ? 3 : 1.5;
+        const phase = (gaitPhases.get(unit.id) ?? 0) + Math.min(dt, 0.1) * rate;
         gaitPhases.set(unit.id, phase);
         for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
           const swing = moving ? Math.sin(phase) * sign : 0;
+          const effort = Math.sin(phase + (side === 'L' ? 0 : 0.6));
+          const shoulder = moving ? -swing * 0.24 : working ? -0.45 + effort * 0.35 : eating ? -0.65 : Math.sin(phase + sign) * 0.035;
+          const elbow = moving ? Math.max(0, swing) * 0.15 : working ? -0.45 + effort * 0.22 : eating ? -1.05 + effort * 0.15 : -0.05;
           for (const [name, angle] of [
             ['Hip', swing * 0.32],
             ['Knee', Math.max(0, -swing) * 0.4],
-            ['Shoulder', -swing * 0.24],
-            ['Elbow', Math.max(0, swing) * 0.15],
+            ['Shoulder', shoulder],
+            ['Elbow', elbow],
           ] as const) {
             const joint = anchor.getObjectByName(name + '_' + side);
             if (joint && Math.abs(joint.rotation.x - angle) > 0.002) {
