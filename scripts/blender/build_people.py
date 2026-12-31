@@ -38,7 +38,7 @@ def oval(name, center, scale, mat):
 
 def limb(name, start, end, width, mat):
     delta = Vector(end) - Vector(start)
-    obj = oval(name, (Vector(start) + Vector(end)) / 2, (width, width, delta.length / 2 + width * 0.35), mat)
+    obj = oval(name, (Vector(start) + Vector(end)) / 2, (width, width, delta.length / 2 + width * 0.62), mat)
     obj.rotation_mode = "QUATERNION"
     obj.rotation_quaternion = delta.to_track_quat("Z", "Y")
     return obj
@@ -134,6 +134,7 @@ for side in (-1, 1):
     knee = pivot("Knee_" + label, (x, 0.015, 0.47), hip)
     attach(limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin), hip)
     attach(limb("Calf", (x, 0.015, 0.47), (x, 0, 0.12), 0.075, skin), knee)
+    attach(oval("Knee transition", (x, 0.015, 0.47), (0.084, 0.084, 0.088), skin), knee)
     attach(oval("Hide moccasin", (x, -0.06, 0.075), (0.082, 0.135, 0.064), hide), knee)
     attach(oval("Ankle binding", (x, 0, 0.15), (0.079, 0.083, 0.035), belt), knee)
     shoulder = (side * 0.24, 0, 1.35)
@@ -143,6 +144,8 @@ for side in (-1, 1):
     forearm = pivot("Elbow_" + label, elbow, arm)
     attach(limb("Upper arm", shoulder, elbow, 0.075, skin), arm)
     attach(limb("Forearm", elbow, wrist, 0.06, skin), forearm)
+    attach(oval("Elbow transition", elbow, (0.066, 0.066, 0.071), skin), forearm)
+    attach(oval("Shoulder transition", shoulder, (0.087, 0.082, 0.09), skin), arm)
     attach(oval("Hand", wrist, (0.044, 0.031, 0.06), skin), forearm)
     attach(oval("Thumb", (wrist[0] - side * 0.035, wrist[1] - 0.014, wrist[2] + 0.015), (0.018, 0.021, 0.035), skin), forearm)
     attach(oval("Wrist binding", (wrist[0], wrist[1], wrist[2] + 0.065), (0.059, 0.057, 0.026), belt), forearm)
