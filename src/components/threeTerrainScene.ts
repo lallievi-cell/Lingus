@@ -1257,6 +1257,10 @@ export function createThreeTerrainScene(state: GameState) {
             ? object.material.map(recolor)
             : recolor(object.material);
         });
+        // Ground the actual exported mesh rather than assuming its origin is at the soles.
+        person.updateMatrixWorld(true);
+        const bounds = new THREE.Box3().setFromObject(person);
+        if (Number.isFinite(bounds.min.y)) person.position.y -= bounds.min.y;
         anchor.remove(fallback);
         anchor.add(person);
       });
