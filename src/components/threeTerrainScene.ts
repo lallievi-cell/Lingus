@@ -442,6 +442,21 @@ export function createThreeTerrainScene(state: GameState) {
     contactShadows.set(unit.id, shadow);
   }
 
+  const treeContactMaterial = new THREE.MeshBasicMaterial({
+    color: 0x293527, map: contactTexture, transparent: true, opacity: 0.48,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+  });
+  const treeContacts = new THREE.InstancedMesh(shadowGeometry, treeContactMaterial, trees.length);
+  const contactDummy = new THREE.Object3D();
+  trees.forEach(({ anchor }, index) => {
+    contactDummy.position.set(anchor.position.x, groundHeight(anchor.position.x, anchor.position.z) + 0.045, anchor.position.z);
+    const radius = 1.65 + hash(index, 951) * 0.85;
+    contactDummy.scale.set(radius, 1, radius * 0.85);
+    contactDummy.updateMatrix();
+    treeContacts.setMatrixAt(index, contactDummy.matrix);
+  });
+  scene.add(treeContacts);
+
   // Decorative grass is deliberately non-interactive and never represents resources.
   const grassGeometry = new THREE.BufferGeometry();
   grassGeometry.setAttribute(
@@ -1401,6 +1416,8 @@ export function createThreeTerrainScene(state: GameState) {
       grass.dispose();
       grassGeometry.dispose();
       grassMaterial.dispose();
+      treeContacts.dispose();
+      treeContactMaterial.dispose();
       contactTexture.dispose();
       shadowGeometry.dispose();
       shadowMaterial.dispose();
