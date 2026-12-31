@@ -364,3 +364,45 @@
     padding-top: 4px;
   }
 }
+
+/* UX1.3b: vocabulary remains a readable collection of distinct word tokens. */
+.app:not([data-contrast='high']) .contextual-word-shelf .word-tile:not(:disabled) {
+  border-radius: 8px !important;
+}
+.app:not([data-contrast='high']) .contextual-word-shelf .word-tile.word-suggested:not(:disabled) {
+  outline: 2px solid #a3713d;
+  outline-offset: -3px;
+}
+.app .contextual-word-shelf .word-tile:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+.app .contextual-word-shelf .word-label {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .app:not([data-contrast='high']) .mobile-word-sheet .catalog-view .word-search {
+    background: #faf5e9;
+    border-color: #b6aa90;
+    color: #1c3028;
+  }
+  .app:not([data-contrast='high']) .mobile-word-sheet .catalog-view .word-search input {
+    color: #1c3028;
+  }
+  .app:not([data-contrast='high'])
+    .mobile-word-sheet
+    .catalog-view
+    .mobile-catalog-options
+    button[aria-pressed='true'] {
+    background: #1c3028;
+    border-color: #1c3028;
+    color: #fff4df;
+    box-shadow: inset 0 -2px #e7bd7d;
+  }
+  .app .mobile-word-sheet .catalog-view .word-shelf {
+    scroll-padding-block: 4px;
+  }
+  .app .mobile-word-sheet .catalog-view .word-tile {
+    scroll-margin-block: 4px;
+  }
+}
