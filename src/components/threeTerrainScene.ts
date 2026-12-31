@@ -229,7 +229,7 @@ export function createThreeTerrainScene(state: GameState) {
     });
 
   const peopleReady = new GLTFLoader()
-    .loadAsync(new URL('art/3d/person-prototype.glb?v=f5f4d40', document.baseURI).href)
+    .loadAsync(new URL('art/3d/person-prototype.glb?v=dff1f6d', document.baseURI).href)
     .then(({ scene: model }) => {
       if (disposed || people.length === 0) {
         disposeModel(model);
