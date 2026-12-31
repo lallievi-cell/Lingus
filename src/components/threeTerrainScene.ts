@@ -301,6 +301,7 @@ export function createThreeTerrainScene(state: GameState) {
   const orderMarks = new THREE.Group();
   scene.add(orderMarks);
   const destinations = new Map<string, THREE.Vector3>();
+  const gaitPhases = new Map<string, number>();
   let disposed = false;
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
@@ -333,7 +334,7 @@ export function createThreeTerrainScene(state: GameState) {
     });
 
   const peopleReady = new GLTFLoader()
-    .loadAsync(new URL('art/3d/person-prototype.glb?v=dff1f6d', document.baseURI).href)
+    .loadAsync(new URL('art/3d/person-prototype.glb?v=fac1231', document.baseURI).href)
     .then(({ scene: model }) => {
       if (disposed || people.length === 0) {
         disposeModel(model);
@@ -462,7 +463,25 @@ export function createThreeTerrainScene(state: GameState) {
         if (!anchor.visible || !destination) continue;
         const dx = destination.x - anchor.position.x;
         const dz = destination.z - anchor.position.z;
-        if (anchor.position.distanceToSquared(destination) < 0.00001) continue;
+        const moving = anchor.position.distanceToSquared(destination) >= 0.00001;
+        const phase = (gaitPhases.get(unit.id) ?? 0) + (moving ? Math.min(dt, 0.1) * 9 : 0);
+        gaitPhases.set(unit.id, phase);
+        for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
+          const swing = moving ? Math.sin(phase) * sign : 0;
+          for (const [name, angle] of [
+            ['Hip', swing * 0.32],
+            ['Knee', Math.max(0, -swing) * 0.4],
+            ['Shoulder', -swing * 0.24],
+            ['Elbow', Math.max(0, swing) * 0.15],
+          ] as const) {
+            const joint = anchor.getObjectByName(name + '_' + side);
+            if (joint && Math.abs(joint.rotation.x - angle) > 0.002) {
+              joint.rotation.x += (angle - joint.rotation.x) * blend;
+              changed = true;
+            }
+          }
+        }
+        if (!moving) continue;
         if (Math.hypot(dx, dz) > 0.025) {
           const angle = Math.atan2(dx, dz);
           const delta = Math.atan2(Math.sin(angle - anchor.rotation.y), Math.cos(angle - anchor.rotation.y));
