@@ -336,10 +336,26 @@ export function createThreeTerrainScene(state: GameState) {
   // Neutral natural silhouettes do not expose quantities or unknown resource names.
   const trunkGeometry = new THREE.CylinderGeometry(0.35, 0.55, 5, 7);
   const crownGeometry = new THREE.IcosahedronGeometry(3, 1);
-  const rockGeometry = new THREE.IcosahedronGeometry(1.2, 0);
+  const rockGeometry = new THREE.IcosahedronGeometry(1.2, 2);
+  const rockVertices = rockGeometry.getAttribute('position');
+  const rockColors = new Float32Array(rockVertices.count * 3);
+  const rockTint = new THREE.Color();
+  const rockDark = new THREE.Color(0x64645b);
+  const rockLight = new THREE.Color(0xb4ad98);
+  for (let i = 0; i < rockVertices.count; i++) {
+    const x = rockVertices.getX(i);
+    const y = rockVertices.getY(i);
+    const z = rockVertices.getZ(i);
+    const shape = 0.78 + noise(x * 2.2 + 9, z * 2.2 + y * 1.8) * 0.42;
+    rockVertices.setXYZ(i, x * shape, Math.max(-0.65, y * shape), z * shape);
+    rockTint.copy(rockDark).lerp(rockLight, noise(x * 3 + y, z * 3) * 0.75 + 0.15);
+    rockColors.set([rockTint.r, rockTint.g, rockTint.b], i * 3);
+  }
+  rockGeometry.setAttribute('color', new THREE.BufferAttribute(rockColors, 3));
+  rockGeometry.computeVertexNormals();
   const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x65523b, roughness: 1 });
   const crownMaterial = new THREE.MeshStandardMaterial({ color: 0x45613c, roughness: 1 });
-  const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x969184, roughness: 1 });
+  const rockMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.96, bumpMap: groundDetail, bumpScale: 0.09 });
   const trees: { anchor: THREE.Group; fallback: THREE.Group }[] = [];
   const resourceMeshes = new Map<string, THREE.Object3D>();
   for (const entity of state.entities) {
@@ -363,7 +379,11 @@ export function createThreeTerrainScene(state: GameState) {
     } else if (entity.kind === 'stone' || entity.kind === 'ore') {
       const rock = new THREE.Mesh(rockGeometry, rockMaterial);
       rock.position.set(entity.x, groundHeight(entity.x, entity.y) + 0.65, entity.y);
-      rock.scale.set(1.4, 0.7, 1);
+      const variant = hash(Math.floor(entity.x * 17), Math.floor(entity.y * 19));
+      rock.scale.set(1.1 + variant * 0.6, 0.55 + variant * 0.35, 0.85 + (1 - variant) * 0.4);
+      rock.rotation.y = variant * Math.PI * 2;
+      rock.castShadow = true;
+      rock.receiveShadow = true;
       scene.add(rock);
       resourceMeshes.set(entity.id, rock);
     }
