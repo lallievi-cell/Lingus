@@ -24,6 +24,27 @@ def material(name, color):
 
 
 bark = material("Warm bark", (0.24, 0.15, 0.085))
+# Embedded UV bark texture, exported as an ordinary glTF base-color image.
+size = 256
+bark_image = bpy.data.images.new("Bark grain", width=size, height=size, alpha=True)
+pixels = []
+for y in range(size):
+    v = y / size * math.tau
+    for x in range(size):
+        u = x / size * math.tau
+        ridge = math.sin(u * 23 + math.sin(v * 3 + u * 2) * 0.65)
+        fissure = max(0, ridge) ** 9
+        grain = 0.5 + 0.5 * math.sin(u * 47 + math.sin(v * 11) * 1.4)
+        factor = 0.82 + 0.22 * grain - 0.36 * fissure
+        pixels.extend((0.39 * factor, 0.27 * factor, 0.17 * factor, 1))
+bark_image.pixels.foreach_set(pixels)
+bark_image.pack()
+nodes = bark.node_tree.nodes
+image_node = nodes.new("ShaderNodeTexImage")
+image_node.image = bark_image
+image_node.interpolation = "Linear"
+bark.node_tree.links.new(image_node.outputs["Color"], nodes.get("Principled BSDF").inputs["Base Color"])
+
 leaves = [
     material("Canopy shade", (0.095, 0.19, 0.075)),
     material("Canopy mid", (0.18, 0.32, 0.11)),
