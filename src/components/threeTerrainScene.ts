@@ -1209,11 +1209,11 @@ export function createThreeTerrainScene(state: GameState) {
 
   const personLoader = new GLTFLoader();
   const peopleReady = Promise.all([
-    personLoader.loadAsync(new URL('art/3d/person-prototype.glb?v=9427e57', document.baseURI).href),
-    personLoader.loadAsync(new URL('art/3d/person-female.glb?v=9771b86', document.baseURI).href).catch(() => null),
-    personLoader.loadAsync(new URL('art/3d/person-child.glb?v=48e94e9', document.baseURI).href).catch(() => null),
-    personLoader.loadAsync(new URL('art/3d/person-elder.glb?v=39ef429', document.baseURI).href).catch(() => null),
-    personLoader.loadAsync(new URL('art/3d/person-elder-female.glb?v=dc8cf6d', document.baseURI).href).catch(() => null),
+    personLoader.loadAsync(new URL('art/3d/person-prototype.glb?v=e5593ee', document.baseURI).href),
+    personLoader.loadAsync(new URL('art/3d/person-female.glb?v=e5593ee', document.baseURI).href).catch(() => null),
+    personLoader.loadAsync(new URL('art/3d/person-child.glb?v=e5593ee', document.baseURI).href).catch(() => null),
+    personLoader.loadAsync(new URL('art/3d/person-elder.glb?v=e5593ee', document.baseURI).href).catch(() => null),
+    personLoader.loadAsync(new URL('art/3d/person-elder-female.glb?v=e5593ee', document.baseURI).href).catch(() => null),
   ]).then(([{ scene: model }, female, child, elder, elderFemale]) => {
       if (disposed || people.length === 0) {
         disposeModel(model);
