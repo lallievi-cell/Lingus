@@ -49,6 +49,10 @@ oval("Belt", (0, 0, 0.91), (0.245, 0.16, 0.055), belt)
 oval("Neck", (0, 0, 1.47), (0.09, 0.09, 0.12), skin)
 oval("Head", (0, -0.015, 1.65), (0.155, 0.145, 0.19), skin)
 oval("Hair cap", (0, 0.035, 1.73), (0.164, 0.14, 0.13), hair)
+for i in range(5):
+    x = (i - 2) * 0.048
+    oval("Swept hair lock", (x, -0.035, 1.79 - abs(x) * 0.25), (0.05, 0.10, 0.065), hair)
+oval("Back hair", (0, 0.105, 1.63), (0.135, 0.065, 0.16), hair)
 oval("Nose", (0, -0.145, 1.64), (0.028, 0.035, 0.038), skin)
 eye = material("Eyes", (0.035, 0.023, 0.017))
 lip = material("Mouth", (0.23, 0.095, 0.065))
@@ -58,6 +62,10 @@ for side in (-1, 1):
 oval("Mouth", (0, -0.143, 1.58), (0.047, 0.012, 0.009), lip)
 oval("Hide skirt", (0, 0, 0.78), (0.255, 0.17, 0.24), hide)
 oval("Belt clasp", (0, -0.164, 0.91), (0.05, 0.022, 0.035), belt)
+thread = material("Hide stitching", (0.55, 0.39, 0.22))
+for i in range(7):
+    oval("Tunic stitch", (0.12, -0.135, 0.99 + i * 0.045), (0.012, 0.012, 0.016), thread)
+limb("Shoulder strap", (-0.19, -0.12, 1.36), (0.15, -0.16, 0.96), 0.045, belt)
 for side in (-1, 1):
     x = side * 0.13
     limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin)
