@@ -67,16 +67,38 @@ for i in range(9):
         twig_angle = angle + (j - 1) * 0.85
         tip = end + Vector((math.cos(twig_angle) * 0.65, math.sin(twig_angle) * 0.65, random.uniform(0.25, 0.8)))
         branch(end, tip, 0.035, 0.008)
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=tip)
-        obj = bpy.context.object
-        obj.name = "Irregular canopy"
-        for vertex in obj.data.vertices:
-            vertex.co *= random.uniform(0.78, 1.18)
-        obj.scale = (random.uniform(0.65, 1.15), random.uniform(0.7, 1.25), random.uniform(0.5, 0.85))
-        obj.rotation_euler.z = random.uniform(0, math.tau)
-        obj.data.materials.append(leaves[(i + j) % len(leaves)])
-        for face in obj.data.polygons:
-            face.use_smooth = True
+        # A porous crown of folded leaf sprays, grouped into seasonal mesh chunks.
+        verts, faces, indices = [], [], []
+        for spray in range(95):
+            az = random.uniform(0, math.tau)
+            u = random.uniform(-1, 1)
+            r = random.random() ** (1 / 3)
+            radial = math.sqrt(1 - u * u)
+            center = tip + Vector((math.cos(az) * radial * r * 1.05,
+                                   math.sin(az) * radial * r * 0.9,
+                                   u * r * 0.62))
+            direction = Vector((math.cos(az), math.sin(az), random.uniform(-0.4, 0.65))).normalized()
+            across = direction.cross(Vector((0, 0, 1))).normalized()
+            normal = across.cross(direction).normalized()
+            length = random.uniform(0.13, 0.26)
+            width = length * random.uniform(0.35, 0.65)
+            k = len(verts)
+            verts.extend([center - direction * length, center + across * width,
+                          center + direction * length, center - across * width,
+                          center + normal * length * 0.24])
+            faces.extend([(k, k+1, k+4), (k+1, k+2, k+4),
+                          (k+2, k+3, k+4), (k+3, k, k+4)])
+            indices.extend([random.randrange(3)] * 4)
+        mesh = bpy.data.meshes.new("Folded leaf sprays")
+        mesh.from_pydata(verts, [], faces)
+        mesh.update()
+        obj = bpy.data.objects.new("Canopy leaf sprays", mesh)
+        bpy.context.collection.objects.link(obj)
+        for mat in leaves:
+            mat.use_backface_culling = False
+            mesh.materials.append(mat)
+        for face, index in zip(mesh.polygons, indices):
+            face.material_index = index
 
 # Export the broadleaf before constructing a separate conifer asset.
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "tree-prototype.blend").resolve()))
