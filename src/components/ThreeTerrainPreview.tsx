@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GameState, Target } from '../game/types';
+import type { MapOrderFeedback } from './mapOrderFeedback';
 import { createThreeTerrainScene } from './threeTerrainScene';
 
-export function ThreeTerrainPreview({ state, onSelect, selectedTarget }: { state: GameState; onSelect?: (target: Target) => void; selectedTarget?: Target | null }) {
+export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeedback }: { state: GameState; onSelect?: (target: Target) => void; selectedTarget?: Target | null; orderFeedback?: MapOrderFeedback | null }) {
   const latest = useRef({ state, onSelect });
   useEffect(() => { latest.current = { state, onSelect }; }, [state, onSelect]);
   const host = useRef<HTMLDivElement>(null);
@@ -15,8 +16,9 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget }: { state
   useEffect(() => {
     liveScene.current?.updateUnits(state);
     liveScene.current?.updateSelection(selectedTarget ?? null, state);
+    liveScene.current?.updateOrderFeedback(orderFeedback ?? null, state);
     redraw.current?.();
-  }, [state, selectedTarget]);
+  }, [state, selectedTarget, orderFeedback]);
   const [unavailable, setUnavailable] = useState(false);
 
   useEffect(() => {

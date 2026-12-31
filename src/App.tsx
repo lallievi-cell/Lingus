@@ -2137,7 +2137,7 @@ function App() {
             )}
             {allowLiveThree && showLiveThree ? (
               <Suspense fallback={<p>Caricamento valle 3D…</p>}>
-                <LiveThreeMap key={mapRegionKey} state={game} onSelect={handleMapPick} selectedTarget={target} />
+                <LiveThreeMap key={mapRegionKey} state={game} onSelect={handleMapPick} selectedTarget={target} orderFeedback={orderFeedback} />
               </Suspense>
             ) : (
             <WorldMap

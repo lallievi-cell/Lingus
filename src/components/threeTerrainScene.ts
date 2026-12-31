@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GameState, Target } from '../game/types';
 import { isWorldPointRevealed } from '../game/worldDimensions';
+import { ORDER_FEEDBACK_DURATION, type MapOrderFeedback } from './mapOrderFeedback';
 import { projectTerrain } from './renderer3dProjection';
 
 const biomeColors = {
@@ -297,6 +298,8 @@ export function createThreeTerrainScene(state: GameState) {
   const selection = new THREE.Mesh(selectionGeometry, selectionMaterial);
   selection.visible = false;
   scene.add(selection);
+  const orderMarks = new THREE.Group();
+  scene.add(orderMarks);
   let disposed = false;
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
@@ -406,6 +409,21 @@ export function createThreeTerrainScene(state: GameState) {
       if (ground && isWorldPointRevealed(next, ground.point.x, ground.point.z))
         return { type: 'point', x: ground.point.x, y: ground.point.z };
       return null;
+    },
+    updateOrderFeedback(feedback: MapOrderFeedback | null, next: GameState) {
+      orderMarks.clear();
+      if (!feedback || next.time - feedback.time >= ORDER_FEEDBACK_DURATION || next.time < feedback.time) return;
+      const mark = (x: number, y: number, scale: number) => {
+        if (!isWorldPointRevealed(next, x, y)) return;
+        const ring = new THREE.Mesh(selectionGeometry, selectionMaterial);
+        ring.position.set(x, groundHeight(x, y) + 0.12, y);
+        ring.scale.setScalar(scale);
+        orderMarks.add(ring);
+      };
+      for (const unit of next.units) {
+        if (feedback.unitIds.includes(unit.id)) mark(unit.x, unit.y, 0.75);
+      }
+      for (const destination of feedback.destinations) mark(destination.x, destination.y, 1.65);
     },
     updateSelection(target: Target | null, next: GameState) {
       selection.visible = false;
