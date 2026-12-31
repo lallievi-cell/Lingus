@@ -61,6 +61,23 @@ export function createThreeTerrainScene(state: GameState) {
       v,
     );
   };
+  const textureSize = 256;
+  const pixels = new Uint8Array(textureSize * textureSize * 4);
+  for (let z = 0; z < textureSize; z++) {
+    for (let x = 0; x < textureSize; x++) {
+      const grain = hash(x, z);
+      const clump = noise(x * 0.17, z * 0.17);
+      const value = Math.round(178 + 48 * clump + 28 * grain);
+      pixels.set([value, value, value, 255], (z * textureSize + x) * 4);
+    }
+  }
+  const groundDetail = new THREE.DataTexture(pixels, textureSize, textureSize);
+  groundDetail.wrapS = groundDetail.wrapT = THREE.RepeatWrapping;
+  groundDetail.repeat.set(16, 16);
+  groundDetail.magFilter = THREE.LinearFilter;
+  groundDetail.minFilter = THREE.LinearMipmapLinearFilter;
+  groundDetail.generateMipmaps = true;
+  groundDetail.needsUpdate = true;
   const materials = new Map<number, THREE.MeshStandardMaterial>();
   const moss = new THREE.Color(0x687d4d);
   const meadow = new THREE.Color(0x8c9a61);
@@ -74,6 +91,9 @@ export function createThreeTerrainScene(state: GameState) {
         color: sector.biome === 'plain' || sector.biome === 'forest' ? 0xffffff : color,
         roughness: 0.95,
         vertexColors: sector.biome !== null,
+        map: sector.biome === 'plain' || sector.biome === 'forest' ? groundDetail : null,
+        bumpMap: sector.biome === 'plain' || sector.biome === 'forest' ? groundDetail : null,
+        bumpScale: 0.045,
 
       });
       materials.set(color, material);
@@ -317,6 +337,7 @@ export function createThreeTerrainScene(state: GameState) {
         if (object instanceof THREE.Mesh && object.geometry !== geometry) object.geometry.dispose();
       });
       geometry.dispose();
+      groundDetail.dispose();
       sun.shadow.dispose();
       grass.dispose();
       grassGeometry.dispose();
