@@ -90,6 +90,7 @@ export function createThreeTerrainScene(state: GameState) {
 
   // Temporary silhouettes use real entity positions, not invented scenery.
   const markers = new THREE.Group();
+  const people: { anchor: THREE.Group; fallback: THREE.Mesh }[] = [];
   const markerGeometry = new THREE.SphereGeometry(1, 12, 8);
   const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xc9b79a, roughness: 1 });
   for (const unit of state.units) {
@@ -97,7 +98,12 @@ export function createThreeTerrainScene(state: GameState) {
     const marker = new THREE.Mesh(markerGeometry, markerMaterial);
     marker.position.set(unit.x, groundHeight(unit.x, unit.y) + 1.5, unit.y);
     marker.scale.set(0.65, 1.5, 0.65);
-    markers.add(marker);
+    const anchor = new THREE.Group();
+    anchor.position.set(unit.x, groundHeight(unit.x, unit.y), unit.y);
+    marker.position.set(0, 1.5, 0);
+    anchor.add(marker);
+    markers.add(anchor);
+    people.push({ anchor, fallback: marker });
   }
   scene.add(markers);
 
@@ -203,7 +209,7 @@ export function createThreeTerrainScene(state: GameState) {
       materials.forEach((material: THREE.Material) => material.dispose());
     });
   };
-  const assetsReady = new GLTFLoader()
+  const treesReady = new GLTFLoader()
     .loadAsync(new URL('art/3d/tree-prototype.glb', document.baseURI).href)
     .then(({ scene: model }) => {
       if (disposed || trees.length === 0) {
@@ -222,13 +228,32 @@ export function createThreeTerrainScene(state: GameState) {
       // Retain procedural trees when the optional model cannot load.
     });
 
+  const peopleReady = new GLTFLoader()
+    .loadAsync(new URL('art/3d/person-prototype.glb', document.baseURI).href)
+    .then(({ scene: model }) => {
+      if (disposed || people.length === 0) {
+        disposeModel(model);
+        return;
+      }
+      people.forEach(({ anchor, fallback }, index) => {
+        const person = model.clone(true);
+        person.rotation.y = index * 2.39996;
+        anchor.remove(fallback);
+        anchor.add(person);
+      });
+    })
+    .catch(() => {
+      // Keep the technical silhouette if the optional model fails.
+    });
+
   return {
     scene,
     camera,
-    assetsReady,
+    assetsReady: Promise.all([treesReady, peopleReady]),
     dispose() {
       disposed = true;
       trees.forEach(({ anchor }) => disposeModel(anchor));
+      people.forEach(({ anchor }) => disposeModel(anchor));
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh && object.geometry !== geometry) object.geometry.dispose();
       });
