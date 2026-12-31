@@ -162,6 +162,18 @@ def build_experimental_rig():
     rig.select_set(True)
     bpy.context.view_layer.objects.active = rig
     bpy.ops.object.mode_set(mode="EDIT")
+    def bone(name, head, tail, parent=None):
+        b = armature.edit_bones.new(name)
+        b.head, b.tail = head, tail
+        if parent:
+            b.parent = parent
+        return b
+    root = bone("Root", (0,0,0), (0,0,0.2))
+    pelvis = bone("Pelvis", (0,0,0.78), (0,0,0.96), root)
+    spine = bone("Spine", (0,0,0.96), (0,0,1.18), pelvis)
+    chest = bone("Chest", (0,0,1.18), (0,0,1.40), spine)
+    neck = bone("Neck", (0,0,1.40), (0,0,1.53), chest)
+    bone("Head", (0,0,1.53), (0,0,1.82), neck)
     for side in (-1, 1):
         label = "L" if side < 0 else "R"
         x = side * 0.13
@@ -172,10 +184,15 @@ def build_experimental_rig():
         for upper, lower, start, middle, end in chains:
             a = armature.edit_bones.new(upper + "_" + label)
             a.head, a.tail = start, middle
+            a.parent = pelvis if upper == 'Hip' else chest
             b = armature.edit_bones.new(lower + "_" + label)
             b.head, b.tail = middle, end
             b.parent = a
             b.use_connect = True
+            if lower == 'Knee':
+                bone('Foot_' + label, end, (x,-0.13,0.07), b)
+            else:
+                bone('Hand_' + label, end, (side*0.35,-0.03,0.74), b)
     bpy.ops.object.mode_set(mode="OBJECT")
     return rig
 
