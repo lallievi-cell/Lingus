@@ -1177,8 +1177,11 @@ export function createThreeTerrainScene(state: GameState) {
           }
         });
         tree.scale.set(0.78 + hash(index, 71) * 0.42, 0.82 + hash(index, 73) * 0.38, 0.8 + hash(index, 79) * 0.4);
-        anchor.remove(fallback);
-        anchor.add(tree);
+        // Keep the original cheap procedural tree as a distant LOD.
+        const lod = new THREE.LOD();
+        lod.addLevel(tree, 0, 0.12);
+        lod.addLevel(fallback, 65, 0.12);
+        anchor.add(lod);
       });
       applyFoliage();
     })
