@@ -126,8 +126,7 @@ export function createThreeTerrainScene(state: GameState) {
   ) as Record<keyof typeof biomeColors, THREE.Color[]>;
   const groundMeshes: THREE.Mesh[] = [];
   const unknownTint = new THREE.Color(0x26332e);
-  const fogClock = { value: 0 };
-  const fogTint = { value: new THREE.Color(0x26332e) };
+  const frontierMaterials: THREE.MeshStandardMaterial[] = [];
   for (const sector of terrain.sectors) {
     const color = sector.biome === null ? 0x26332e : biomeColors[sector.biome];
     let material = materials.get(color);
@@ -196,20 +195,8 @@ export function createThreeTerrainScene(state: GameState) {
         waterMaterials.push(material);
       }
       if (sector.biome === null) {
-        material.onBeforeCompile = (shader) => {
-          shader.uniforms.fogClock = fogClock;
-          shader.uniforms.fogTint = fogTint;
-          shader.vertexShader = 'varying vec3 veilWorld;\n' + shader.vertexShader;
-          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>',
-            '#include <begin_vertex>\nveilWorld = (modelMatrix * vec4(position, 1.0)).xyz;');
-          shader.fragmentShader = 'uniform float fogClock; uniform vec3 fogTint; varying vec3 veilWorld;\n' + shader.fragmentShader;
-          shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-            float veil = sin(veilWorld.x * 0.045 + sin(veilWorld.z * 0.031) * 2.0 + fogClock * 0.15);
-            float drift = cos(veilWorld.z * 0.057 - fogClock * 0.11 + veilWorld.x * 0.021);
-            diffuseColor.rgb = fogTint * (0.85 + 0.075 * veil + 0.075 * drift);
-          `);
-        };
-        material.customProgramCacheKey = () => 'lingus-unknown-veil-v1';
+        // Unexplored geography is represented only by the atmospheric background.
+        material.visible = false;
       }
       materials.set(color, material);
     }
@@ -248,7 +235,7 @@ export function createThreeTerrainScene(state: GameState) {
           const dx = Math.max(0, Math.abs(x - tile.center.x) - tile.size / 2);
           const dz = Math.max(0, Math.abs(z - tile.center.z) - tile.size / 2);
           const distance = Math.hypot(dx, dz);
-          const width = 8 + noise(x * 0.18, z * 0.18) * 7;
+          const width = 18 + noise(x * 0.09, z * 0.09) * 12;
           edge = Math.max(edge, 1 - THREE.MathUtils.smoothstep(distance, 0, width));
         }
         tint.fromArray(colors, i * 3).lerp(unknownTint, edge);
@@ -266,6 +253,42 @@ export function createThreeTerrainScene(state: GameState) {
     mesh.userData.originalColors = colors.slice();
     groundMeshes.push(mesh);
     scene.add(mesh);
+    if (sector.biome !== null) {
+      const frontier = tileGeometry.clone();
+      const positions = frontier.getAttribute('position');
+      const alpha = new Float32Array(positions.count);
+      const adjacent = terrain.sectors.filter(tile => tile.biome === null &&
+        Math.abs(tile.center.x - sector.center.x) <= sector.size * 1.01 &&
+        Math.abs(tile.center.z - sector.center.z) <= sector.size * 1.01);
+      if (adjacent.length) {
+        for (let i = 0; i < positions.count; i++) {
+          const x = sector.center.x + positions.getX(i) * sector.size;
+          const z = sector.center.z + positions.getZ(i) * sector.size;
+          let opacity = 0;
+          for (const tile of adjacent) {
+            const distance = Math.hypot(Math.max(0, Math.abs(x-tile.center.x)-tile.size/2), Math.max(0, Math.abs(z-tile.center.z)-tile.size/2));
+            opacity = Math.max(opacity, 1-THREE.MathUtils.smoothstep(distance,0,22+noise(x*0.08,z*0.08)*10));
+          }
+          alpha[i] = opacity;
+          positions.setY(i, positions.getY(i)+0.08);
+        }
+        frontier.setAttribute('frontierAlpha',new THREE.BufferAttribute(alpha,1));
+        const veil = new THREE.MeshStandardMaterial({color:0xbcc9b9, transparent:true, depthWrite:false, roughness:1});
+        veil.onBeforeCompile = shader => {
+          shader.vertexShader = 'attribute float frontierAlpha; varying float vFrontierAlpha;\n'+shader.vertexShader;
+          shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFrontierAlpha = frontierAlpha;');
+          shader.fragmentShader = 'varying float vFrontierAlpha;\n'+shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a *= vFrontierAlpha;');
+        };
+        veil.customProgramCacheKey=()=> 'lingus-frontier-alpha-v1';
+        frontierMaterials.push(veil);
+        const overlay=new THREE.Mesh(frontier,veil);
+        overlay.position.copy(mesh.position);
+        overlay.scale.copy(mesh.scale);
+        overlay.renderOrder=2;
+        scene.add(overlay);
+      } else frontier.dispose();
+    }
   }
 
   // Narrow visual shoreline strips, only between already revealed land and water.
@@ -961,7 +984,6 @@ export function createThreeTerrainScene(state: GameState) {
       sparkPositions.needsUpdate = true;
     }
     windUniform.value = windTime;
-    fogClock.value = windTime;
     waterTime.value = windTime;
     waterWind.value = windStrength;
     windPower.value = windStrength;
@@ -1020,7 +1042,7 @@ export function createThreeTerrainScene(state: GameState) {
     skyUniforms.horizon.value.copy(sky);
     skyUniforms.zenith.value.copy(skyNight).lerp(new THREE.Color(0x729ab8), daylightFactor).lerp(sky, storm || blizzard ? 0.85 : 0.18);
     skyUniforms.cloudAmount.value = blizzard ? 0.95 : storm ? 0.9 : drought ? 0.12 : 0.38;
-    fogTint.value.copy(unknownTint).lerp(sky, 0.28);
+    for (const material of frontierMaterials) material.color.copy(sky);
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.color.copy(sky);
       scene.fog.density = blizzard ? 0.012 : storm ? 0.007 : drought ? 0.006 : calendar.season === 3 ? 0.004 : 0.0025;
