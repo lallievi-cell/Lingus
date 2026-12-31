@@ -38,12 +38,6 @@ export function createThreeTerrainScene(state: GameState) {
   scene.add(sun);
   scene.fog = new THREE.FogExp2(0xbcc9b9, 0.0025);
 
-  // Visual relief only: simulation distances and navigation remain unchanged.
-  const groundHeight = (x: number, z: number) => {
-    const distance = Math.hypot(x - terrain.home.x, z - terrain.home.z);
-    const outsideCamp = Math.min(1, Math.max(0, (distance - 10) / 22));
-    return outsideCamp * (1.1 * Math.sin(x * 0.065) + 0.8 * Math.cos(z * 0.08));
-  };
   const geometry = new THREE.PlaneGeometry(1, 1, 32, 32);
   geometry.rotateX(-Math.PI / 2);
   // Multi-scale value noise avoids the previous repeating diagonal bands.
@@ -64,6 +58,31 @@ export function createThreeTerrainScene(state: GameState) {
       THREE.MathUtils.lerp(hash(ix, iz + 1), hash(ix + 1, iz + 1), u),
       v,
     );
+  };
+  // Visual-only relief, blended across revealed sector boundaries.
+  const reliefByBiome: Record<keyof typeof biomeColors, number> = {
+    plain: 1.4, forest: 3.2, mountain: 13, river: 0.1,
+    wetland: 0.45, dryland: 4.5, coast: 0.6, sea: 0,
+  };
+  const reliefSectors = terrain.sectors.filter((sector) => sector.biome !== null);
+  const groundHeight = (x: number, z: number) => {
+    const distance = Math.hypot(x - terrain.home.x, z - terrain.home.z);
+    const outsideCamp = THREE.MathUtils.smoothstep(distance, 10, 32);
+    let amplitude = 0;
+    let weightSum = 0;
+    for (const sector of reliefSectors) {
+      const dx = Math.abs(x - sector.center.x) / sector.size;
+      const dz = Math.abs(z - sector.center.z) / sector.size;
+      if (dx >= 0.8 || dz >= 0.8 || sector.biome === null) continue;
+      const weight = (1 - THREE.MathUtils.smoothstep(dx, 0.2, 0.8)) *
+        (1 - THREE.MathUtils.smoothstep(dz, 0.2, 0.8));
+      amplitude += reliefByBiome[sector.biome] * weight;
+      weightSum += weight;
+    }
+    const relief = weightSum > 0 ? amplitude / weightSum : 0;
+    const broad = noise(x * 0.025, z * 0.025);
+    const detail = noise(x * 0.09, z * 0.09);
+    return outsideCamp * relief * (broad * 0.78 + detail * 0.22 - 0.35);
   };
   const textureSize = 256;
   const pixels = new Uint8Array(textureSize * textureSize * 4);
