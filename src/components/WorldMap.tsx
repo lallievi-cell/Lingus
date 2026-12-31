@@ -810,7 +810,9 @@ export function WorldMap({
     const draw = (timestamp: number) => {
       animation = 0;
       if (disposed || !pageVisible || !inViewport) return;
-      if (timestamp - lastDraw < 1000 / 30) {
+      const interacting = activePointersRef.current.size > 0 && !reducedMotionRef.current;
+      const frameInterval = 1000 / (interacting ? 60 : 30);
+      if (timestamp - lastDraw < frameInterval - 0.5) {
         schedule();
         return;
       }
@@ -859,7 +861,7 @@ export function WorldMap({
       );
       drawChart(miniCtx, current, terrain, viewport, dpr);
       // A paused canvas has no animation work until a real input changes it.
-      // Running scenes retain the existing maximum of thirty draws per second.
+      // Ordinary scenes retain thirty draws per second; active gestures may use sixty.
       if (
         current.started &&
         !current.paused &&
@@ -1078,7 +1080,10 @@ export function WorldMap({
               },
               minZoom,
             );
-            if (next) setView(next);
+            if (next) {
+              viewRef.current = next;
+              setView(next);
+            }
             return;
           }
 
@@ -1090,11 +1095,13 @@ export function WorldMap({
             if (pointer.moved) {
               const t = getTransform();
               setDragging(true);
-              setView((previous) => ({
-                ...previous,
+              const next = {
+                ...viewRef.current,
                 centerX: pointer.centerX - dx / t.scale / WORLD_X,
                 centerY: pointer.centerY - dy / t.scale / WORLD_Y,
-              }));
+              };
+              viewRef.current = next;
+              setView(next);
             }
           } else if (event.pointerType === 'mouse' && activePointersRef.current.size === 0) {
             const nextTarget = hitTest(event.clientX, event.clientY),
