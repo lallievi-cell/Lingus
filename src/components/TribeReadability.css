@@ -106,3 +106,45 @@
   color: #566953;
   flex-wrap: wrap;
 }
+
+/* UX1.4a: people are the primary subjects of the tribe roster. */
+.app:not([data-contrast='high']) .unit-list .readable-person {
+  background: var(--surface-paper);
+  border: 1px solid var(--surface-edge);
+  border-inline-start: 3px solid #879a78;
+  border-radius: 8px;
+  color: var(--surface-ink);
+  box-shadow: 0 2px 5px #17251f0d;
+}
+.app:not([data-contrast='high']) .unit-list .readable-person.person-at-risk {
+  border-inline-start-color: #a3492e;
+  background: #f7e7d6;
+}
+.app:not([data-contrast='high']) .unit-list .readable-person .unit-portrait {
+  border: 1px solid #b6aa90;
+  border-radius: 6px;
+  background: #e5dfcb;
+}
+.app .unit-list .readable-person .unit-info > strong {
+  font-size: 13px;
+  line-height: 1.35;
+}
+.app:not([data-contrast='high']) .readable-person .unit-info .person-action {
+  color: #405a45;
+  font-weight: 600;
+}
+.app:not([data-contrast='high']) .readable-person .unit-info .person-warning {
+  color: #783c25;
+}
+.app .unit-list .readable-person:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
+}
+@media (max-width: 860px) {
+  .app .unit-list .readable-person {
+    min-height: 72px;
+  }
+  .app .unit-list .readable-person .unit-portrait {
+    width: 48px;
+  }
+}
