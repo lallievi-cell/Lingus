@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { GameState } from '../game/types';
+import { isWorldPointRevealed } from '../game/worldDimensions';
 import { projectTerrain } from './renderer3dProjection';
 
 const biomeColors = {
@@ -38,6 +39,19 @@ export function createThreeTerrainScene(state: GameState) {
     scene.add(mesh);
   }
 
+  // Temporary silhouettes use real entity positions, not invented scenery.
+  const markers = new THREE.Group();
+  const markerGeometry = new THREE.SphereGeometry(1, 12, 8);
+  const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xc9b79a, roughness: 1 });
+  for (const unit of state.units) {
+    if (!isWorldPointRevealed(state, unit.x, unit.y)) continue;
+    const marker = new THREE.Mesh(markerGeometry, markerMaterial);
+    marker.position.set(unit.x, 1.5, unit.y);
+    marker.scale.set(0.65, 1.5, 0.65);
+    markers.add(marker);
+  }
+  scene.add(markers);
+
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, terrain.size * 4);
   camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
@@ -47,6 +61,8 @@ export function createThreeTerrainScene(state: GameState) {
     camera,
     dispose() {
       geometry.dispose();
+      markerGeometry.dispose();
+      markerMaterial.dispose();
       materials.forEach((material) => material.dispose());
       scene.clear();
     },
