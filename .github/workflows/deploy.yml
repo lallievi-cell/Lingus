@@ -46,6 +46,24 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_validation }}
         run: npm run test -- --maxWorkers=2
 
+      - name: Install Blender for prototype asset generation
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Generate nature assets
+        run: blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_nature.py
+
+      - name: Retain editable Blender sources
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-nature-${{ github.sha }}
+          path: public/art/3d/*.blend
+          if-no-files-found: error
+
+      - name: Exclude editable sources from web build
+        run: rm public/art/3d/*.blend
+
       - name: Build project
         run: npm run build
 
