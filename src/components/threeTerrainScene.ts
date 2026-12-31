@@ -21,7 +21,7 @@ export function createThreeTerrainScene(state: GameState) {
   const terrain = projectTerrain(state);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbcc9b9);
-  const hemisphere = new THREE.HemisphereLight(0xfff1d6, 0x455b52, 1.35);
+  const hemisphere = new THREE.HemisphereLight(0xfff1d6, 0x344c53, 1.35);
   scene.add(hemisphere);
   const sun = new THREE.DirectionalLight(0xffe1b5, 1.8);
   sun.position.set(terrain.home.x - 35, 65, terrain.home.z - 45);
@@ -786,14 +786,14 @@ export function createThreeTerrainScene(state: GameState) {
   // Keep the last known reliable solid background until the dome is validated on mobile.
   skyDome.visible = false;
   scene.add(skyDome);
-  const skyDay = new THREE.Color(0xbcc9b9);
+  const skyDay = new THREE.Color(0xb5c9d2);
   const skyDusk = new THREE.Color(0xe4a17c);
   const skyNight = new THREE.Color(0x26374c);
   const warmLight = new THREE.Color(0xffbd82);
-  const daylight = new THREE.Color(0xffefd7);
+  const daylight = new THREE.Color(0xfff1df);
   const moonlight = new THREE.Color(0x91b3e8);
   const seasonalTints = [0xffffff, 0xffefd2, 0xe9c69c, 0xc3d1de].map((value) => new THREE.Color(value));
-  const grassTints = [0x829e56, 0x92944e, 0xb69b58, 0xa5aaa0].map((value) => new THREE.Color(value));
+  const grassTints = [0x91ad68, 0x9ca05b, 0xc3a36a, 0xa5aaa0].map((value) => new THREE.Color(value));
   const leafTints = [0xffffff, 0xd9e4b7, 0xe5a34d, 0x9ca99e].map((value) => new THREE.Color(value));
   const snowColor = new THREE.Color(0xdce5e8);
   const leafMaterials = new Map<THREE.MeshStandardMaterial, THREE.Color>();
@@ -1056,9 +1056,9 @@ export function createThreeTerrainScene(state: GameState) {
       scene.fog.color.copy(sky);
       scene.fog.density = blizzard ? 0.012 : storm ? 0.007 : drought ? 0.006 : calendar.season === 3 ? 0.004 : 0.0025;
     }
-    hemisphere.intensity = 0.85 + daylightFactor * 0.65;
+    hemisphere.intensity = 0.78 + daylightFactor * 0.35;
     hemisphere.color.copy(moonlight).lerp(daylight, Math.max(daylightFactor, twilight * 0.4));
-    sun.intensity = 0.32 + daylightFactor * 1.65 + edge * 0.85;
+    sun.intensity = 0.38 + daylightFactor * 2.15 + edge * 0.9;
     sun.color.copy(calendar.isNight ? moonlight : warmLight).lerp(daylight, daylightFactor);
     if (storm || blizzard) {
       sun.intensity *= 0.42;
