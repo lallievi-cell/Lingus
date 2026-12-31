@@ -80,7 +80,17 @@ garment()
 
 oval("Belt", (0, 0, 0.91), (0.245, 0.16, 0.055), belt)
 oval("Neck", (0, 0, 1.47), (0.09, 0.09, 0.12), skin)
-oval("Head", (0, -0.015, 1.65), (0.155, 0.145, 0.19), skin)
+head = oval("Head", (0, -0.015, 1.65), (0.155, 0.145, 0.19), skin)
+# Sculpt a jaw, cheek plane and brow into the head instead of a perfect ellipsoid.
+for vertex in head.data.vertices:
+    x, y, z = vertex.co
+    jaw = max(0, -z)
+    vertex.co.x *= 1 - 0.24 * jaw
+    if y < 0:
+        vertex.co.y *= 0.88 + 0.12 * abs(z)
+        vertex.co.y -= 0.055 * max(0, 1 - abs(z - 0.12) * 4) * abs(x)
+oval("Chin", (0, -0.092, 1.53), (0.083, 0.066, 0.047), skin)
+oval("Brow ridge", (0, -0.117, 1.705), (0.105, 0.038, 0.027), skin)
 oval("Hair cap", (0, 0.035, 1.73), (0.164, 0.14, 0.13), hair)
 for i in range(5):
     x = (i - 2) * 0.048
@@ -90,7 +100,9 @@ oval("Nose", (0, -0.145, 1.64), (0.028, 0.035, 0.038), skin)
 eye = material("Eyes", (0.035, 0.023, 0.017))
 lip = material("Mouth", (0.23, 0.095, 0.065))
 for side in (-1, 1):
-    oval("Eye", (side * 0.057, -0.144, 1.685), (0.023, 0.013, 0.014), eye)
+    oval("Eye socket", (side * 0.057, -0.133, 1.683), (0.033, 0.022, 0.022), skin)
+    oval("Eye", (side * 0.057, -0.151, 1.685), (0.018, 0.009, 0.011), eye)
+    limb("Eyebrow", (side * 0.035, -0.151, 1.714), (side * 0.082, -0.145, 1.708), 0.008, hair)
     oval("Ear", (side * 0.15, 0, 1.65), (0.032, 0.04, 0.065), skin)
 oval("Mouth", (0, -0.143, 1.58), (0.047, 0.012, 0.009), lip)
 
@@ -122,7 +134,8 @@ for side in (-1, 1):
     knee = pivot("Knee_" + label, (x, 0.015, 0.47), hip)
     attach(limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin), hip)
     attach(limb("Calf", (x, 0.015, 0.47), (x, 0, 0.12), 0.075, skin), knee)
-    attach(oval("Foot", (x, -0.06, 0.075), (0.078, 0.135, 0.075), skin), knee)
+    attach(oval("Hide moccasin", (x, -0.06, 0.075), (0.082, 0.135, 0.064), hide), knee)
+    attach(oval("Ankle binding", (x, 0, 0.15), (0.079, 0.083, 0.035), belt), knee)
     shoulder = (side * 0.24, 0, 1.35)
     elbow = (side * 0.34, 0, 1.07)
     wrist = (side * 0.35, -0.03, 0.83)
@@ -130,7 +143,9 @@ for side in (-1, 1):
     forearm = pivot("Elbow_" + label, elbow, arm)
     attach(limb("Upper arm", shoulder, elbow, 0.075, skin), arm)
     attach(limb("Forearm", elbow, wrist, 0.06, skin), forearm)
-    attach(oval("Hand", wrist, (0.047, 0.033, 0.075), skin), forearm)
+    attach(oval("Hand", wrist, (0.044, 0.031, 0.06), skin), forearm)
+    attach(oval("Thumb", (wrist[0] - side * 0.035, wrist[1] - 0.014, wrist[2] + 0.015), (0.018, 0.021, 0.035), skin), forearm)
+    attach(oval("Wrist binding", (wrist[0], wrist[1], wrist[2] + 0.065), (0.059, 0.057, 0.026), belt), forearm)
 
 # Fuse overlapping skin parts into one continuous sculpt surface.
 skin_parts = [
