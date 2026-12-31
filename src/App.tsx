@@ -2455,11 +2455,17 @@ function App() {
             }
           >
             <span>VOCE</span>
-            {Array.from({ length: voiceMax }, (_, v) => v).map((v) => (
-              <span key={v} className={`voice-pip ${game.voice >= v + 1 ? 'filled' : ''}`}>
+            {numbered ? (
+              Array.from({ length: voiceMax }, (_, v) => v).map((v) => (
+                <span key={v} className={`voice-pip ${game.voice >= v + 1 ? 'filled' : ''}`}>
+                  <Wind size={13} />
+                </span>
+              ))
+            ) : (
+              <span className={`voice-pip ${game.voice >= 1 ? 'filled' : ''}`} aria-hidden="true">
                 <Wind size={13} />
               </span>
-            ))}
+            )}
             <small>{voiceLabel}</small>
           </div>
         </div>
