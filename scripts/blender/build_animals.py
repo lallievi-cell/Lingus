@@ -142,6 +142,12 @@ for sign,side in [(-1,"L"),(1,"R")]:
         attach(limb("Pastern",ankle,(sign*.19,ankle[1]-.045,.08),.026,.035,dark),foot)
         attach(oval("Hoof",(sign*.19,ankle[1]-.065,.065),(.047,.083,.065),hoof),foot)
 
+# Facial landmarks, parented to the existing head articulation.
+for sign in [-1,1]:
+    attach(oval("Nostril",(sign*.048,-1.173,1.655),(.022,.012,.014),eye),head)
+    attach(oval("Inner ear",(sign*.205,-.715,1.88),(.045,.018,.105),cream),head)
+    attach(oval("Upper eyelid",(sign*.145,-.83,1.768),(.024,.039,.012),dark),head)
+attach(oval("Lower jaw",(0,-.94,1.565),(.091,.16,.046),coat),head)
 fuse_body({"Torso","Chest","Haunches"},coat,.028)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"deer-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"deer-prototype.glb").resolve()),export_format="GLB")
@@ -184,6 +190,11 @@ for sign,side in [(-1,"L"),(1,"R")]:
 tail=pivot("Tail",(0,.50,.72))
 attach(limb("Tail base",(0,.50,.72),(0,.78,.56),.095,.105,fur),tail)
 attach(limb("Tail plume",(0,.78,.56),(0,1.07,.37),.105,.022,saddle),tail)
+for sign in [-1,1]:
+    attach(oval("Nostril",(sign*.038,-.974,.947),(.017,.009,.012),eye),head)
+    attach(oval("Inner ear",(sign*.119,-.575,1.17),(.036,.018,.073),light),head)
+    attach(oval("Brow",(sign*.133,-.675,1.045),(.035,.060,.022),saddle),head)
+attach(oval("Lower jaw",(0,-.775,.865),(.082,.16,.042),fur),head)
 # Preserve the unfused anatomy for the alpha variant.
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-anatomy-source.blend").resolve()))
 fuse_body({"Torso","Chest","Haunch"},fur,.023)
@@ -299,6 +310,10 @@ for sign in [-1,1]:
             x=sign*(.67+.07*(row==0))
             z=2.22-row*.29
             limb("Wool lock",(x,y,z),(x*1.06,y+.06,z-.42),.14,.015,wool_dark if (i+row)%3==0 else wool)
+for sign in [-1,1]:
+    attach(oval("Brow",(sign*.49,-1.72,2.61),(.075,.105,.045),wool_dark),head)
+    attach(oval("Inner ear",(sign*.655,-1.35,2.48),(.055,.20,.29),wool_light),head)
+attach(oval("Lower jaw",(0,-1.76,1.98),(.38,.38,.18),wool),head)
 fuse_body({"Barrel torso","Shoulder hump","Rump"},wool,.065)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"mammoth-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"mammoth-prototype.glb").resolve()),export_format="GLB")
