@@ -422,6 +422,7 @@ export function createThreeTerrainScene(state: GameState) {
 
   // MAP3D.02: fixed-size silhouettes represent real nodes, never stock counts.
   const naturalNodes = new Map<string, THREE.Group>();
+  const fishingRipples = new Map<string, THREE.Group>();
   const oreGeo = new THREE.DodecahedronGeometry(.23,0);
   const oreMat = new THREE.MeshStandardMaterial({color:0x8b7762,metalness:.35,roughness:.72});
   const oreDetails = new Map<string, THREE.Group>();
@@ -505,7 +506,11 @@ export function createThreeTerrainScene(state: GameState) {
             leaf.scale.set(1,.25,.6); leaf.rotation.z=i%2?.4:-.4; root.add(leaf);
           }
         } else {
-          const ripple=new THREE.Mesh(rippleGeo,rippleMat); ripple.position.y=.08; root.add(ripple);
+          for(let i=0;i<3;i++){
+            const ripple=new THREE.Mesh(rippleGeo,rippleMat);
+            ripple.position.y=.08+i*.006; ripple.scale.setScalar(.5+i*.35); root.add(ripple);
+          }
+          fishingRipples.set(entity.id,root);
         }
         naturalNodes.set(entity.id,root); resourceMeshes.set(entity.id,root); scene.add(root);
       }
@@ -513,7 +518,7 @@ export function createThreeTerrainScene(state: GameState) {
       root.position.set(entity.x,groundHeight(entity.x,entity.y),entity.y);
     }
     for(const [id,root] of naturalNodes) if(!seen.has(id)){
-      scene.remove(root); naturalNodes.delete(id); resourceMeshes.delete(id);
+      scene.remove(root); naturalNodes.delete(id); resourceMeshes.delete(id); fishingRipples.delete(id);
     }
   };
   updateNaturalNodes(state);
@@ -1118,6 +1123,19 @@ export function createThreeTerrainScene(state: GameState) {
   grassMaterial.needsUpdate = true;
   const animateWeather = (dt: number) => {
     windTime += Math.min(dt, 0.1);
+    for(const [id,root] of naturalNodes){
+      if(fishingRipples.has(id)){
+        root.children.forEach((ring,i)=>{
+          const phase=(windTime*.65+i/3)%1;
+          ring.scale.setScalar(.35+phase*1.25);
+          ring.visible=phase<.85;
+        });
+      }else{
+        const phase=root.position.x*.31+root.position.z*.19;
+        root.rotation.z=Math.sin(windTime*1.8+phase)*windStrength*.035;
+        root.rotation.x=Math.cos(windTime*1.3+phase)*windStrength*.025;
+      }
+    }
     skyUniforms.clock.value = windTime;
     snowCover.value += (snowTarget - snowCover.value) * (1 - Math.exp(-Math.min(dt, 0.1) * (snowTarget > snowCover.value ? 0.45 : 0.18)));
     groundWetness.value += (wetTarget - groundWetness.value) * (1 - Math.exp(-Math.min(dt, 0.1) * (wetTarget ? 0.8 : 0.12)));
