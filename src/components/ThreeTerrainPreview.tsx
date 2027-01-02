@@ -17,6 +17,8 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
   const initialState = useRef(state);
   const liveScene = useRef<ReturnType<typeof createThreeTerrainScene> | null>(null);
   const redraw = useRef<(() => void) | null>(null);
+  const recenter = useRef<(() => void) | null>(null);
+  const compass = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     liveScene.current?.updateUnits(state);
@@ -63,6 +65,13 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     controls.minPolarAngle = THREE.MathUtils.degToRad(20);
     controls.maxPolarAngle = THREE.MathUtils.degToRad(55);
     controls.update();
+    let homeFocus: THREE.Vector3 | null = null;
+    recenter.current = () => {
+      const home=latest.current.state.home;
+      homeFocus=new THREE.Vector3(home.x,0,home.y);
+    };
+    const stopFocus=()=>{homeFocus=null;};
+    controls.addEventListener('start',stopFocus);
 
     // Opt-in until the extra render targets are validated on mobile.
     let composer: EffectComposer | null = null;
@@ -146,7 +155,15 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       const dt = Math.min(.05, Math.max(0, (now - cameraFrame) / 1000));
       cameraFrame = now;
       controls.dampingFactor = 1 - Math.exp(-8 * dt);
+      let focusing=false;
+      if(homeFocus){
+        const delta=homeFocus.clone().sub(controls.target);
+        if(delta.length()<.15){homeFocus=null;}
+        else{delta.multiplyScalar(1-Math.exp(-6*dt));focusing=true;}
+        controls.target.add(delta);terrain.camera.position.add(delta);
+      }
       const cameraChanged = controls.update();
+      if(compass.current)compass.current.style.transform='rotate('+(-controls.getAzimuthalAngle())+'rad)';
       const size = getWorldSize(latest.current.state);
       const x = THREE.MathUtils.clamp(controls.target.x,0,size);
       const z = THREE.MathUtils.clamp(controls.target.z,0,size);
@@ -154,7 +171,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       terrain.camera.position.x += x-controls.target.x;
       terrain.camera.position.z += z-controls.target.z;
       controls.target.x=x; controls.target.z=z;
-      if (changed || cameraChanged || clamped) drawScene();
+      if (changed || cameraChanged || clamped || focusing) drawScene();
       frame = window.requestAnimationFrame(animate);
     };
     const draw = drawScene;
@@ -203,6 +220,8 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       redraw.current = null;
       observer.disconnect();
       window.cancelAnimationFrame(frame);
+      recenter.current=null;
+      controls.removeEventListener('start',stopFocus);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', pointerDown);
       renderer.domElement.removeEventListener('pointerup', pointerUp);
@@ -226,6 +245,10 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
         aria-label="Anteprima tecnica tridimensionale della valle"
         style={{ width: '100%', height: '100%' }}
       />
+      {!unavailable && <div style={{position:'absolute',right:12,bottom:16,display:'flex',gap:8,alignItems:'center',zIndex:4}}>
+        <span aria-label="Bussola: nord" style={{width:44,height:44,borderRadius:'50%',background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',display:'grid',placeItems:'center'}}><span ref={compass} style={{display:'block',fontWeight:700}}>↑ N</span></span>
+        <button type="button" onClick={()=>recenter.current?.()} aria-label="Torna al villaggio" style={{minHeight:44,padding:'0 12px',borderRadius:8,background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',fontWeight:600}}>⌂ Villaggio</button>
+      </div>}
       {unavailable && <p role="status">Anteprima 3D non disponibile su questo dispositivo.</p>}
     </div>
   );
