@@ -286,6 +286,25 @@ export default function CharacterStudio() {
         set('Elbow_L',sow?.8:.45,0,0);
         model.position.y=-.11*bend;
       }
+      if (model && selected === 5 && actionRef.current === 'sow') {
+        const cycle = (t % 4.8) / 4.8;
+        const bend = THREE.MathUtils.smoothstep(cycle,0,.22)*(1-THREE.MathUtils.smoothstep(cycle,.76,1));
+        const scatter = THREE.MathUtils.smoothstep(cycle,.25,.40)*(1-THREE.MathUtils.smoothstep(cycle,.58,.75));
+        const set = (name:string,x:number,y:number,z:number) => {
+          const bone = model?.getObjectByName(name), rest = restRotations.get(name);
+          if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
+        };
+        set('Hip_L',-.32*bend,0,0); set('Hip_R',-.32*bend,0,0);
+        set('Knee_L',.62*bend,0,0); set('Knee_R',.62*bend,0,0);
+        set('Foot_L',-.3*bend,0,0); set('Foot_R',-.3*bend,0,0);
+        set('Spine',.28*bend,.12*scatter,0);
+        set('Head',.16*bend,0,0);
+        set('Shoulder_L',-.35*bend,0,-.12); set('Elbow_L',.85*bend,0,0);
+        set('Shoulder_R',-.6*bend-.35*scatter,0,.12+.5*scatter);
+        set('Elbow_R',.65*bend-.5*scatter,0,0);
+        set('Hand_R',0,.3*scatter,.2*scatter);
+        model.position.y=-.09*bend;
+      }
       controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
@@ -295,7 +314,7 @@ export default function CharacterStudio() {
     <header style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
       <strong>LINGUS · Character Studio</strong>
       <select aria-label="Personaggio" value={selected} onChange={e=>setSelected(Number(e.target.value))}>{models.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>
-      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option><option value="gather">Raccolta vegetali (rig)</option><option value="build">Costruzione (rig)</option><option value="carry">Trasporto legna (rig)</option><option value="sow">Semina (rig)</option><option value="till">Preparazione terreno (rig)</option><option value="carry">Trasporto legna (rig)</option></select>
+      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option><option value="gather">Raccolta vegetali (rig)</option><option value="build">Costruzione (rig)</option><option value="carry">Trasporto legna (rig)</option><option value="sow">Semina (rig)</option><option value="sow">Semina (rig)</option><option value="till">Preparazione terreno (rig)</option><option value="carry">Trasporto legna (rig)</option></select>
       <span>{status || triangles.toLocaleString() + ' triangoli'}</span>
     </header>
     <div ref={host} style={{flex:1,minHeight:0,overflow:'hidden',touchAction:'none'}}/>
