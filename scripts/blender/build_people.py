@@ -1,7 +1,9 @@
-"""Prototype humanoid with articulated limb pivots for runtime locomotion."""
+"""Build the five skinned villagers used both in the studio and in the valley."""
 from pathlib import Path
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
+
+bpy.context.preferences.filepaths.save_version = 0
 
 bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
@@ -46,7 +48,7 @@ def limb(name, start, end, width, mat):
 
 # Tailored tunic with a continuous tapered cross section.
 def garment():
-    rings = [(0.69, 0.24, 0.17), (0.84, 0.23, 0.16), (0.96, 0.19, 0.14),
+    rings = [(0.635, 0.294, 0.208), (0.655,0.293,0.21), (0.84, 0.252, 0.18), (0.96, 0.19, 0.14),
              (1.14, 0.24, 0.16), (1.32, 0.27, 0.15), (1.42, 0.12, 0.10)]
     import math
     vertices = []
@@ -78,7 +80,7 @@ def garment():
 
 garment()
 
-oval("Belt", (0, 0, 0.91), (0.245, 0.16, 0.055), belt)
+oval("Belt", (0, 0, 0.91), (0.252, 0.177, 0.059), belt)
 oval("Neck", (0, 0, 1.47), (0.09, 0.09, 0.12), skin)
 head = oval("Head", (0, -0.015, 1.65), (0.155, 0.145, 0.19), skin)
 # Sculpt a jaw, cheek plane and brow into the head instead of a perfect ellipsoid.
@@ -97,20 +99,23 @@ for i in range(5):
     oval("Swept hair lock", (x, -0.035, 1.79 - abs(x) * 0.25), (0.05, 0.10, 0.065), hair)
 oval("Back hair", (0, 0.105, 1.63), (0.135, 0.065, 0.16), hair)
 oval("Nose", (0, -0.145, 1.64), (0.028, 0.035, 0.038), skin)
+sclera = material("Warm ivory", (.92,.83,.69))
 eye = material("Eyes", (0.035, 0.023, 0.017))
 lip = material("Mouth", (0.23, 0.095, 0.065))
 for side in (-1, 1):
     oval("Eye socket", (side * 0.057, -0.133, 1.683), (0.033, 0.022, 0.022), skin)
-    oval("Eye", (side * 0.057, -0.151, 1.685), (0.018, 0.009, 0.011), eye)
+    oval("Eye white", (side*.057,-.146,1.677), (.028,.013,.019), sclera)
+    oval("Eye", (side * 0.055, -0.156, 1.677), (0.016, 0.008, 0.018), eye)
     limb("Eyebrow", (side * 0.035, -0.151, 1.714), (side * 0.082, -0.145, 1.708), 0.008, hair)
-    oval("Ear", (side * 0.15, 0, 1.65), (0.032, 0.04, 0.065), skin)
-oval("Mouth", (0, -0.143, 1.58), (0.047, 0.012, 0.009), lip)
+    oval("Ear", (side * 0.15, 0, 1.65), (0.027, 0.034, 0.049), skin)
+for side in (-1,1):
+    limb("Mouth", (0,-.146,1.574), (side*.035,-.14,1.58),.0058,lip)
 
-oval("Belt clasp", (0, -0.164, 0.91), (0.05, 0.022, 0.035), belt)
+oval("Belt clasp", (0, -0.179, 0.91), (0.048, 0.022, 0.035), belt)
 thread = material("Hide stitching", (0.55, 0.39, 0.22))
 for i in range(7):
-    oval("Tunic stitch", (0.12, -0.135, 0.99 + i * 0.045), (0.012, 0.012, 0.016), thread)
-limb("Shoulder strap", (-0.19, -0.12, 1.36), (0.15, -0.16, 0.96), 0.045, belt)
+    oval("Tunic stitch", (0.119, -0.137, 0.99 + i * 0.045), (0.012, 0.012, 0.016), thread)
+limb("Shoulder strap", (-0.176, -0.097, 1.36), (0.15, -0.134, 0.96), 0.048, belt)
 def pivot(name, location, parent=None):
     obj = bpy.data.objects.new(name, None)
     bpy.context.collection.objects.link(obj)
@@ -127,33 +132,80 @@ def attach(obj, parent):
     obj.matrix_world = world
 
 
+
+def contour(name, side, profile, mat, parent):
+    # Each row specifies the surface height, axis and two radii. Continuous
+    # longitudinal loops keep the elbow and knee intact throughout the stroke.
+    import math
+    n = 16
+    verts, faces = [], []
+    for z, cx, cy, rx, ry in profile:
+        for k in range(n):
+            angle = k*math.tau/n
+            verts.append((side*cx + rx*math.cos(angle), cy + ry*math.sin(angle), z))
+    for j in range(len(profile)-1):
+        for i in range(n):
+            a,b=j*n+i, j*n+(i+1)%n
+            faces.append((a,b,b+n,a+n))
+    faces.extend([tuple(reversed(range(n))),tuple(range(len(verts)-n,len(verts)))])
+    mesh=bpy.data.meshes.new(name)
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    mesh.materials.append(mat)
+    for face in mesh.polygons:
+        face.use_smooth = True
+    obj=bpy.data.objects.new(name,mesh)
+    bpy.context.collection.objects.link(obj)
+    attach(obj,parent)
+
+
+boots=material("Buckskin", (.15,.066,.028))
 for side in (-1, 1):
     label = "L" if side < 0 else "R"
     x = side * 0.13
     hip = pivot("Hip_" + label, (x, 0, 0.83))
     knee = pivot("Knee_" + label, (x, 0.015, 0.47), hip)
-    attach(limb("Thigh", (x, 0, 0.83), (x, 0.015, 0.47), 0.105, skin), hip)
-    attach(limb("Calf", (x, 0.015, 0.47), (x, 0, 0.12), 0.075, skin), knee)
-    attach(oval("Knee transition", (x, 0.015, 0.47), (0.084, 0.084, 0.088), skin), knee)
-    attach(oval("Hide moccasin", (x, -0.06, 0.075), (0.082, 0.135, 0.064), hide), knee)
-    attach(oval("Ankle binding", (x, 0, 0.15), (0.079, 0.083, 0.035), belt), knee)
+    leg=[(.09,.13,0,.052,.052),(.17,.13,0,.061,.06),(.26,.13,.012,.068,.073),
+         (.33,.13,.019,.078,.081),(.40,.13,.018,.067,.067),(.44,.13,.014,.071,.077),
+         (.47,.13,.013,.076,.082),(.50,.13,.012,.081,.084),(.55,.13,0,.085,.088),
+         (.622,.128,0,.087,.094),(.663,.124,0,.084,.087),(.72,.116,0,.073,.072),
+         (.785,.10,0,.048,.053),(.85,.10,0,.025,.026)]
+    contour("Leg",side,leg,skin,hip)
+    contour("Breeches",side,[
+        (.571,.13,0,.091,.098),(.588,.13,0,.093,.1),
+        (.646,.125,0,.095,.102),(.73,.114,0,.082,.087),
+        (.79,.10,0,.06,.063)],hide,hip)
+    contour("Hide moccasin",side,[
+        (.008,.13,-.054,.084,.135),(.034,.13,-.058,.089,.148),
+        (.072,.13,-.062,.09,.143),(.102,.13,-.041,.083,.116),
+        (.133,.13,-.009,.077,.086),(.196,.13,0,.082,.082),
+        (.21,.13,0,.074,.073)],boots,knee)
+    for z in (.162,.194):
+        contour("Ankle binding",side,[(z-.008,.13,0,.084,.083),
+            (z,.13,0,.087,.085),(z+.008,.13,0,.084,.083)],thread,knee)
     shoulder = (side * 0.24, 0, 1.35)
     elbow = (side * 0.34, 0, 1.07)
     wrist = (side * 0.35, -0.03, 0.83)
     arm = pivot("Shoulder_" + label, shoulder)
     forearm = pivot("Elbow_" + label, elbow, arm)
-    attach(limb("Upper arm", shoulder, elbow, 0.075, skin), arm)
-    attach(limb("Forearm", elbow, wrist, 0.06, skin), forearm)
-    attach(oval("Elbow transition", elbow, (0.066, 0.066, 0.071), skin), forearm)
-    attach(oval("Shoulder transition", shoulder, (0.087, 0.082, 0.09), skin), arm)
+    contour("Arm",side,[
+        (.809,.35,-.03,.036,.037),(.867,.35,-.025,.044,.044),
+        (.93,.347,-.017,.056,.052),(.995,.343,-.009,.061,.062),
+        (1.038,.34,-.005,.052,.052),(1.069,.34,0,.056,.06),
+        (1.103,.331,0,.06,.061),(1.164,.306,0,.07,.071),
+        (1.241,.276,0,.076,.077),(1.335,.24,0,.073,.073),
+        (1.39,.23,0,.052,.058)],skin,arm)
+    contour("Tunic sleeve",side,[(1.194,.296,0,.087,.089),(1.216,.288,0,.09,.094),
+       (1.305,.253,0,.106,.106),(1.364,.225,0,.104,.09),
+       (1.397,.212,0,.078,.064),(1.404,.20,0,.046,.041)], hide,arm)
+    contour("Woven edging",side,[(1.208,.291,0,.091,.095),
+        (1.218,.288,0,.093,.097),(1.231,.283,0,.094,.099)],thread,arm)
     attach(oval("Hand", wrist, (0.044, 0.031, 0.06), skin), forearm)
     attach(oval("Thumb", (wrist[0] - side * 0.035, wrist[1] - 0.014, wrist[2] + 0.015), (0.018, 0.021, 0.035), skin), forearm)
     attach(oval("Wrist binding", (wrist[0], wrist[1], wrist[2] + 0.065), (0.059, 0.057, 0.026), belt), forearm)
 
-# Join the overlapping upper and lower limb surfaces into continuous rest-pose
-# geometry, then weight each vertex to the two existing articulation pivots.
-# Export a separate experimental rig; the live pivot asset remains unchanged.
-def build_experimental_rig():
+# All ages share the same rest coordinates. The runtime scales the complete actor.
+def build_person_rig(eye_height):
     import math
     armature = bpy.data.armatures.new("Lingus Skeleton")
     rig = bpy.data.objects.new("Lingus Rig", armature)
@@ -173,7 +225,8 @@ def build_experimental_rig():
     spine = bone("Spine", (0,0,0.96), (0,0,1.18), pelvis)
     chest = bone("Chest", (0,0,1.18), (0,0,1.40), spine)
     neck = bone("Neck", (0,0,1.40), (0,0,1.53), chest)
-    bone("Head", (0,0,1.53), (0,0,1.82), neck)
+    head_joint = bone("Head", (0,0,1.53), (0,0,1.82), neck)
+    bone("Blink", (0,0,eye_height), (0,0,eye_height + 0.05), head_joint)
     for side in (-1, 1):
         label = "L" if side < 0 else "R"
         x = side * 0.13
@@ -226,7 +279,6 @@ for face in body.data.polygons:
     face.use_smooth = True
 
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out / "person-prototype.glb").resolve()), export_format="GLB")
 
 # Distinct adult female asset; retain joint positions and runtime animation names.
 for obj in list(bpy.context.scene.objects):
@@ -239,14 +291,17 @@ for obj in list(bpy.context.scene.objects):
             vertex.co.x *= factor
     elif obj.name.startswith(("Hair cap", "Swept hair lock", "Back hair")):
         bpy.data.objects.remove(obj, do_unlink=True)
-oval("Hair crown", (0, 0.035, 1.73), (0.166, 0.145, 0.13), hair)
+oval("Hair crown", (0, 0.026, 1.74), (0.17, 0.154, 0.134), hair)
+oval("Swept fringe", (-.039,-.062,1.804), (.095,.073,.052),hair)
+for side in (-1,1):
+    limb("Sidelock", (side*.134,-.059,1.746), (side*.128,-.068,1.645), .026, hair)
+    limb("Forelock", (-.044,-.094,1.802), (side*.116,-.083,1.746), .041, hair)
 oval("Hair gathered back", (0, 0.13, 1.66), (0.13, 0.09, 0.15), hair)
 for i in range(6):
     oval("Braided hair", (0.035 * (-1 if i % 2 else 1), 0.14, 1.55 - i * 0.065),
          (0.047, 0.045, 0.052), hair)
 oval("Braid binding", (0, 0.14, 1.20), (0.043, 0.042, 0.018), belt)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-female.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out / "person-female.glb").resolve()), export_format="GLB")
 
 
 # Child proportions derived from the adult base, with articulated pivots retained.
@@ -267,10 +322,10 @@ for obj in list(bpy.context.scene.objects):
                 vertex.co = inv @ p
     elif obj.name.startswith("Tailored hide tunic"):
         for vertex in obj.data.vertices:
-            vertex.co.x *= 0.88
-            vertex.co.y *= 0.91
+            if vertex.co.z > .87:
+                vertex.co.x *= 0.88
+                vertex.co.y *= 0.91
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-child.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out / "person-child.glb").resolve()), export_format="GLB")
 
 # Elder variant: greying hair, sculpted cheek volume and layered hide shawl.
 bpy.ops.wm.open_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
@@ -290,7 +345,6 @@ for obj in bpy.context.scene.objects:
                 vertex.co = inv @ p
 oval("Elder shoulder mantle", (0, 0.035, 1.29), (0.275, 0.165, 0.115), hide)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-elder.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out / "person-elder.glb").resolve()), export_format="GLB")
 
 # Optional adult facial-hair and hairstyle meshes; runtime selects by stable identity.
 bpy.ops.wm.open_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
@@ -302,7 +356,6 @@ for side in (-1, 1):
     oval("VariantBeard_Moustache", (side * 0.032, -0.151, 1.605), (0.037, 0.016, 0.013), hair)
 oval("VariantKnot_Back", (0, 0.155, 1.75), (0.085, 0.08, 0.085), hair)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out / "person-prototype.glb").resolve()), export_format="GLB")
 
 # Elder female retains the braided silhouette and articulated joint hierarchy.
 bpy.ops.wm.open_mainfile(filepath=str((out / "person-female.blend").resolve()))
@@ -321,79 +374,112 @@ for obj in bpy.context.scene.objects:
                 vertex.co = inv @ p
 oval("Elder shoulder mantle", (0, 0.035, 1.29), (0.25, 0.165, 0.105), hide)
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-elder-female.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out / "person-elder-female.glb").resolve()), export_format="GLB")
 
-# Separate rig inspection artifact, not yet used by live animation.
-bpy.ops.wm.open_mainfile(filepath=str((out / "person-prototype.blend").resolve()))
-rig = build_experimental_rig()
-# Fuse each limb independently, avoiding accidental welding across the torso.
-for side in ("L", "R"):
-    for upper, lower in (("Hip", "Knee"), ("Shoulder", "Elbow")):
-        upper_pivot = bpy.data.objects.get(upper + "_" + side)
-        lower_pivot = bpy.data.objects.get(lower + "_" + side)
-        parts = [obj for obj in bpy.context.scene.objects
-                 if obj.type == "MESH" and obj.parent in (upper_pivot, lower_pivot)
-                 and obj.data.materials and obj.data.materials[0].name == "Skin"]
-        if not parts:
-            continue
-        bpy.ops.object.select_all(action="DESELECT")
-        for obj in parts:
-            world = obj.matrix_world.copy()
-            obj.parent = None
-            obj.matrix_world = world
-            obj.select_set(True)
-        bpy.context.view_layer.objects.active = parts[0]
-        bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-        bpy.ops.object.join()
-        mesh = bpy.context.object
-        mesh.name = "Continuous_" + upper + "_" + side
-        remesh = mesh.modifiers.new("Fuse limb", "REMESH")
-        remesh.mode = "VOXEL"
-        remesh.voxel_size = 0.012
-        bpy.ops.object.modifier_apply(modifier=remesh.name)
-        smooth = mesh.modifiers.new("Smooth anatomy", "SMOOTH")
-        smooth.factor = 0.5
-        smooth.iterations = 3
-        bpy.ops.object.modifier_apply(modifier=smooth.name)
-        for face in mesh.data.polygons:
-            face.use_smooth = True
-        upper_group = mesh.vertex_groups.new(name=upper + "_" + side)
-        lower_group = mesh.vertex_groups.new(name=lower + "_" + side)
-        joint_z = 0.47 if lower == "Knee" else 1.07
-        for vertex in mesh.data.vertices:
-            t = max(0.0, min(1.0, (vertex.co.z - joint_z + 0.085) / 0.17))
-            t = t * t * (3 - 2 * t)
-            upper_group.add([vertex.index], t, "REPLACE")
-            lower_group.add([vertex.index], 1 - t, "REPLACE")
-        modifier = mesh.modifiers.new("Skeletal deformation", "ARMATURE")
-        modifier.object = rig
-        modifier.use_deform_preserve_volume = True
-# Bind remaining rigid clothing and facial pieces to the corresponding bones.
-for obj in list(bpy.context.scene.objects):
-    if obj.type != "MESH" or any(m.type == "ARMATURE" for m in obj.modifiers):
-        continue
-    parent_name = obj.parent.name if obj.parent else ""
-    if parent_name in rig.data.bones:
-        bone_name = parent_name
-        if obj.name.startswith(("Foot", "Hide moccasin", "Ankle binding")):
-            bone_name = "Foot_" + parent_name[-1]
-        elif obj.name.startswith(("Hand", "Thumb")):
-            bone_name = "Hand_" + parent_name[-1]
-    elif obj.name.startswith(("Hair", "Swept", "Back hair", "Nose", "Ear", "Eye", "Mouth", "Variant", "Eyebrow")):
-        bone_name = "Head"
-    else:
-        bone_name = "Chest"
-    world = obj.matrix_world.copy()
-    obj.parent = None
-    obj.matrix_world = world
-    group = obj.vertex_groups.new(name=bone_name)
-    group.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
-    modifier = obj.modifiers.new("Rig binding", "ARMATURE")
-    modifier.object = rig
-# Remove obsolete empty pivot objects from the experimental export only.
-for obj in list(bpy.context.scene.objects):
-    if obj.type == "EMPTY" and obj.name in rig.data.bones:
-        bpy.data.objects.remove(obj, do_unlink=True)
-bpy.ops.wm.save_as_mainfile(filepath=str((out / "person-rig-study.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out / "person-rig-study.glb").resolve()), export_format="GLB")
 
+def smooth(z, center, radius):
+    t = max(0., min(1., .5 + (z - center) / (2 * radius)))
+    return t*t*(3-2*t)
+
+
+def influences(name, pivot, xyz):
+    x, y, z = xyz
+    if pivot:
+        side = pivot[-1]
+        if name.startswith(("Hide moccasin", "Ankle binding")):
+            return {"Foot_"+side: 1}
+        if name.startswith(("Hand", "Thumb")):
+            return {"Hand_"+side: 1}
+        if name.startswith("Leg") and z < .21:
+            t = smooth(z,.144,.059)
+            return {"Knee_"+side:t,"Foot_"+side:1-t}
+        if pivot.startswith(("Hip", "Knee")):
+            t = smooth(z, .47, .084)
+            return {"Hip_"+side: t, "Knee_"+side: 1-t}
+        t = smooth(z, 1.07, .072)
+        return {"Shoulder_"+side: t, "Elbow_"+side: 1-t}
+    if name.split('.')[0] in ("Eye", "Eye white", "Catchlight"):
+        return {"Blink": 1}
+    if name.startswith(("Continuous skin", "Braid")):
+        t = smooth(z, 1.468, .059)
+        u = smooth(z, 1.398, .046)
+        return {"Head": t, "Neck": (1-t)*u, "Chest": (1-t)*(1-u)}
+    if name.startswith(("Tailored", "Belt", "Shoulder strap", "Tunic", "Elder", "Brooch")):
+        chest = smooth(z, 1.157, .135)
+        pelvis = 1-smooth(z, .951, .115)
+        hem = .79 * (1-smooth(z, .756, .086)) * smooth(abs(x), .057, .055)
+        return {"Chest": chest, "Spine": 1-pelvis-chest, "Pelvis": pelvis-hem,
+                "Hip_"+("L" if x < 0 else "R"): hem}
+    return {"Head": 1}
+
+
+def bind_villager(stem):
+    import json
+    import struct
+    bpy.ops.wm.open_mainfile(filepath=str((out / (stem+".blend")).resolve()))
+    child = stem == "person-child"
+    eye_z = 1.49 + (1.677 - 1.49)*1.12 if child else 1.677
+    detail = material("Polished ivory", (.95, .77, .45))
+    for side in (-1,1):
+        oval("Catchlight", (side*.055*(1.16 if child else 1)-.005,
+                            -.163*(1.12 if child else 1), eye_z+.006),
+             (.0046,.003,.0046), detail)
+    oval("Belt stud",(0,-.199,.91),(.022,.008,.021),detail)
+    oval("Brooch", (-.123,-.171,1.29), (.033,.013,.033), detail)
+    if stem == 'person-prototype':
+        for variant in ("VariantBeard","VariantKnot"):
+            mat = bpy.data.materials["Dark hair"].copy()
+            mat.name = variant
+            for obj in bpy.context.scene.objects:
+                if obj.name.startswith(variant):
+                    obj.data.materials[0] = mat
+
+    bpy.context.view_layer.update()
+    meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
+    for obj in meshes:
+        bpy.context.view_layer.objects.active = obj
+        for modifier in list(obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=modifier.name)
+        parent = obj.parent.name if obj.parent else ""
+        world = obj.matrix_world.copy()
+        obj.parent = None
+        obj.matrix_parent_inverse = Matrix.Identity(4)
+        obj.matrix_world = Matrix.Identity(4)
+        obj.data.transform(world)
+        groups = {}
+        for v in obj.data.vertices:
+            for key, weight in influences(obj.name, parent, v.co).items():
+                if weight <= 1e-7:
+                    continue
+                if key not in groups:
+                    groups[key] = obj.vertex_groups.new(name=key)
+                groups[key].add([v.index], weight, "REPLACE")
+
+    for obj in list(bpy.context.scene.objects):
+        if obj.type == "EMPTY":
+            bpy.data.objects.remove(obj, do_unlink=True)
+    rig = build_person_rig(eye_z)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in meshes:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = bpy.data.objects["Tailored hide tunic"]
+    bpy.ops.object.join()
+    surface = bpy.context.object
+    surface.name = "Villager"
+    surface.parent = rig
+    surface.modifiers.new("Skin", "ARMATURE").object = rig
+    assert set(g.name for g in surface.vertex_groups) <= set(rig.data.bones.keys())
+    assert all(0 < len(v.groups) <= 4 and abs(sum(g.weight for g in v.groups)-1) < .0001
+               for v in surface.data.vertices)
+    bpy.ops.wm.save_as_mainfile(filepath=str((out / (stem+".blend")).resolve()))
+    path = (out / (stem+".glb")).resolve()
+    bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_animations=False)
+    raw = path.read_bytes()
+    data = json.loads(raw[20:20+struct.unpack_from("<I",raw,12)[0]])
+    assert len(data["skins"]) == 1 and len(data["skins"][0]["joints"]) == 19
+    assert all({"JOINTS_0", "WEIGHTS_0"} <= set(p["attributes"])
+               for m in data["meshes"] for p in m["primitives"])
+    print("Bound", stem, len(surface.data.vertices), "vertices", len(raw), "bytes")
+
+
+for variant in ("prototype", "female", "child", "elder", "elder-female"):
+    bind_villager("person-"+variant)

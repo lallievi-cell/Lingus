@@ -74,3 +74,24 @@
     padding: 0 5px;
   }
 }
+@container (max-width: 446px) {
+  .valley-nav button {
+    min-width: 36px;
+    padding: 0 4px;
+  }
+  .valley-views button {
+    min-width: 36px;
+    padding: 0 6px;
+    gap: 4px;
+  }
+}
+@container (max-width: 388px) {
+  .valley-views button:not([aria-pressed]) svg {
+    display: none;
+  }
+}
+@container (max-width: 348px) {
+  .valley-nav button[aria-label='Villaggio'] {
+    display: none;
+  }
+}

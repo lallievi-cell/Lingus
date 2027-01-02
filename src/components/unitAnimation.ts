@@ -159,7 +159,12 @@ function workKind(unit: Unit, context: UnitAnimationContext): UnitAnimationKind 
   if (action === 'smelting' || (action === 'working' && target === 'foundry')) return 'forge';
   if (['copying', 'researching'].includes(action) || (action === 'working' && target === 'archive'))
     return 'write';
-  if (action === 'working' && target === 'school') return 'teach';
+  if (
+    action === 'teaching' ||
+    action === 'assimilating' ||
+    (action === 'working' && target === 'school')
+  )
+    return 'teach';
   if (action === 'working' && ['temple', 'menhir'].includes(target ?? '')) return 'pray';
   if (action === 'working') return 'build';
   return 'idle';

@@ -8,9 +8,12 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GameState, Target } from '../game/types';
 import { getWorldSize, isWorldPointRevealed } from '../game/worldDimensions';
 import type { MapOrderFeedback } from './mapOrderFeedback';
+import { ACTION_NAMES } from '../game/content';
+import { observablePerson } from './valleyPeople';
+import { visibleUnitName, lifeStageLabel } from './unitReadability';
 import { observableAnimal } from './valleyWildlife';
 import { entityTargetPresentation } from './targetPresentation';
-import { Binoculars, Compass, Crosshair, House, Maximize2, Minus, Plus } from 'lucide-react';
+import { Users, Binoculars, Compass, Crosshair, House, Maximize2, Minus, Plus } from 'lucide-react';
 import './ThreeTerrainPreview.css';
 import { createThreeTerrainScene } from './threeTerrainScene';
 
@@ -33,16 +36,10 @@ export function ThreeTerrainPreview({
   }, [state, onSelect]);
   const host = useRef<HTMLDivElement>(null);
   // A new frontier changes geometry. Retain the camera when rebuilding that terrain.
-  const geometryKey =
-    state.sectors
-      .filter((s) => state.tier >= 4 || s.explored)
-      .map((s) => s.id)
-      .join('|') +
-    ':' +
-    state.units
-      .filter((u) => isWorldPointRevealed(state, u.x, u.y))
-      .map((u) => u.id)
-      .join('|');
+  const geometryKey = state.sectors
+    .filter((s) => state.tier >= 4 || s.explored)
+    .map((s) => s.id)
+    .join('|');
   const savedView = useRef<{ eye: THREE.Vector3; target: THREE.Vector3 } | null>(null);
   const focusPoint = useRef<((x: number, y: number) => void) | null>(null);
   const [localTarget, setLocalTarget] = useState<Target | null>(null);
@@ -59,7 +56,18 @@ export function ThreeTerrainPreview({
   const compass = useRef<HTMLSpanElement>(null);
   const followId = useRef<string | null>(null);
   const [following, setFollowing] = useState(false);
-  const selectedId = selection?.type === 'unit' ? selection.id : selectedAnimal?.id;
+  const people = state.units.filter((u) => observablePerson(state, u));
+  const person = selection?.type === 'unit' ? people.find((u) => u.id === selection.id) : undefined;
+  const selectedId = person?.id ?? selectedAnimal?.id;
+  const observation = person
+    ? {
+        label: visibleUnitName(state, person),
+        stage:
+          lifeStageLabel(person) +
+          ' · ' +
+          (person.age < 1 ? 'Riposa' : (ACTION_NAMES[person.action] ?? 'In attività')),
+      }
+    : animalInfo;
   const stopFollowing = () => {
     followId.current = null;
     setFollowing(false);
@@ -71,6 +79,18 @@ export function ThreeTerrainPreview({
     followId.current = id;
     setFollowing(true);
     cameraZoom.current?.(distance);
+  };
+  const nextPerson = () => {
+    if (!people.length) return;
+    const index = people.findIndex((u) => u.id === selectedId);
+    const next =
+      index === -1
+        ? (people.find((u) => u.age >= 1 && !['sleeping', 'idle'].includes(u.action)) ??
+          people.find((u) => u.age >= 1) ??
+          people[0])
+        : people[(index + 1) % people.length];
+    (onSelect ?? setLocalTarget)({ type: 'unit', id: next.id, x: next.x, y: next.y });
+    beginFollow(next.id, 5);
   };
   const nextAnimal = () => {
     if (!visible.length) return;
@@ -133,7 +153,7 @@ export function ThreeTerrainPreview({
     }
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
-    controls.minDistance = 6;
+    controls.minDistance = 4.3;
     controls.maxDistance = 260;
     controls.zoomSpeed = 0.85;
     controls.enablePan = true;
@@ -283,14 +303,8 @@ export function ThreeTerrainPreview({
       }
       let followChanged = false;
       if (followId.current) {
-        const world = latest.current.state;
-        const animal = terrain.animalPosition(followId.current);
-        const unit = animal
-          ? undefined
-          : world.units.find((u) => u.id === followId.current && u.hp > 0);
         const target =
-          animal ??
-          (unit && isWorldPointRevealed(world, unit.x, unit.y) ? { x: unit.x, z: unit.y } : null);
+          terrain.personPosition(followId.current) ?? terrain.animalPosition(followId.current);
         if (target) {
           const blend = 1 - Math.exp(-8 * dt);
           const dx = (target.x - controls.target.x) * blend;
@@ -331,8 +345,17 @@ export function ThreeTerrainPreview({
         followId.current &&
         terrain.animalPosition(followId.current) &&
         latest.current.state.entities.find((e) => e.id === followId.current);
-      const lift =
-        tracked && tracked.hp > 0
+      const watchedPerson =
+        followId.current &&
+        terrain.personPosition(followId.current) &&
+        latest.current.state.units.find((u) => u.id === followId.current);
+      const lift = watchedPerson
+        ? watchedPerson.action === 'sleeping' || watchedPerson.age < 1
+          ? 0.25
+          : watchedPerson.age < 4
+            ? 0.62
+            : 0.9
+        : tracked && tracked.hp > 0
           ? tracked.kind === 'mammoth'
             ? 1.65
             : tracked.kind === 'deer'
@@ -474,16 +497,24 @@ export function ThreeTerrainPreview({
       />
       {!unavailable && (
         <div className="valley-tools">
-          {animalInfo && (
+          {observation && (
             <div className="valley-observation">
-              <strong>{animalInfo.label}</strong>
+              <strong>{observation.label}</strong>
               <span>
-                {following ? 'In osservazione · ' : ''}
-                {animalInfo.stage}
+                {following && !person ? 'In osservazione · ' : ''}
+                {observation.stage}
               </span>
             </div>
           )}
           <div className="valley-views">
+            <button
+              type="button"
+              disabled={!people.length}
+              onClick={nextPerson}
+              title="Inquadra il prossimo abitante"
+            >
+              <Users size={17} /> Abitanti
+            </button>
             <button
               type="button"
               disabled={!visible.length}
@@ -500,7 +531,10 @@ export function ThreeTerrainPreview({
                 onClick={() =>
                   following
                     ? stopFollowing()
-                    : beginFollow(selectedId, selectedAnimal?.kind === 'mammoth' ? 14 : 9)
+                    : beginFollow(
+                        selectedId,
+                        person ? 5 : selectedAnimal?.kind === 'mammoth' ? 14 : 9,
+                      )
                 }
               >
                 <Crosshair size={19} />

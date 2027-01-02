@@ -1,0 +1,40 @@
+.people-studio .people-model {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.people-model button {
+  padding: 0 2px;
+  font-size: clamp(11px, 3.1vw, 14px);
+}
+.people-action select {
+  color: #fff4db;
+  background: #375646;
+  border: 0;
+  border-radius: 8px;
+  min-width: 0;
+  flex: 1;
+  font: 600 14px var(--sans);
+  text-align: center;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.people-action button {
+  flex: 0 0 44px;
+  color: var(--brass);
+}
+@media (min-width: 900px), (orientation: landscape) and (max-height: 580px) {
+  .people-studio .people-model {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .people-model button {
+    grid-column: span 2;
+  }
+  .people-model button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+}
+@media (max-width: 345px) {
+  .people-studio .people-model button {
+    font-size: 10.5px;
+  }
+}

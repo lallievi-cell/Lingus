@@ -1,3 +1,4 @@
+import { createValleyPeople } from './valleyPeople';
 import * as THREE from 'three';
 import { createWildlife } from './valleyWildlife';
 import { isSpecies } from './animalMotion';
@@ -347,25 +348,6 @@ export function createThreeTerrainScene(state: GameState) {
   shoreline.receiveShadow = true;
   scene.add(shoreline);
 
-  // Temporary silhouettes use real entity positions, not invented scenery.
-  const markers = new THREE.Group();
-  const people: { anchor: THREE.Group; fallback: THREE.Mesh; unit: GameState['units'][number] }[] = [];
-  const markerGeometry = new THREE.SphereGeometry(1, 12, 8);
-  const markerMaterial = new THREE.MeshStandardMaterial({ color: 0xc9b79a, roughness: 1 });
-  for (const unit of state.units) {
-    if (!isWorldPointRevealed(state, unit.x, unit.y)) continue;
-    const marker = new THREE.Mesh(markerGeometry, markerMaterial);
-    marker.position.set(unit.x, groundHeight(unit.x, unit.y) + 1.5, unit.y);
-    marker.scale.set(0.65, 1.5, 0.65);
-    const anchor = new THREE.Group();
-    anchor.position.set(unit.x, groundHeight(unit.x, unit.y), unit.y);
-    marker.position.set(0, 1.5, 0);
-    anchor.add(marker);
-    markers.add(anchor);
-    people.push({ anchor, fallback: marker, unit });
-  }
-  scene.add(markers);
-
   // Neutral natural silhouettes do not expose quantities or unknown resource names.
   const trunkGeometry = new THREE.CylinderGeometry(0.35, 0.55, 5, 7);
   const crownGeometry = new THREE.IcosahedronGeometry(3, 1);
@@ -678,17 +660,6 @@ export function createThreeTerrainScene(state: GameState) {
     color: 0x253029, map: contactTexture, transparent: true, opacity: 0.62,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
   });
-  const contactShadows = new Map<string, THREE.Mesh>();
-  for (const { anchor, unit } of people) {
-    const shadow = new THREE.Mesh(shadowGeometry, shadowMaterial);
-    shadow.position.set(anchor.position.x, anchor.position.y + 0.035, anchor.position.z);
-    const size = unit.age < 5 ? 0.65 : 0.95;
-    shadow.scale.set(size, 1, size * 0.8);
-    shadow.visible = anchor.visible;
-    scene.add(shadow);
-    contactShadows.set(unit.id, shadow);
-  }
-
   const treeContactMaterial = new THREE.MeshBasicMaterial({
     color: 0x293527, map: contactTexture, transparent: true, opacity: 0.48,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
@@ -994,6 +965,7 @@ export function createThreeTerrainScene(state: GameState) {
   let subjectRadius=0;
   const sightLine={value:new THREE.Vector4()};
   const opening={value:0};
+  const sightAspect={value:new THREE.Vector2(1,1)};
   const viewPoint=new THREE.Vector3();
   const selectionGeometry = new THREE.RingGeometry(0.925, 1, 64);
   selectionGeometry.rotateX(-Math.PI / 2);
@@ -1006,38 +978,6 @@ export function createThreeTerrainScene(state: GameState) {
   scene.add(selection);
   const orderMarks = new THREE.Group();
   scene.add(orderMarks);
-  // A real carried resource selects a silhouette; never display a fictitious quantity.
-  const bundleGeometry = new THREE.SphereGeometry(1, 12, 8);
-  const bundleMaterial = new THREE.MeshStandardMaterial({ color: 0x9b8057, roughness: 1 });
-  const carriedLogGeometry = new THREE.CylinderGeometry(.045, .055, .48, 7);
-  carriedLogGeometry.rotateZ(Math.PI / 2);
-  const carriedLogMaterial = new THREE.MeshStandardMaterial({ color: 0x795536, roughness: 1 });
-  const bundles = new Map<string, THREE.Group>();
-  for (const { anchor, unit } of people) {
-    const bundle = new THREE.Group();
-    const pouch = new THREE.Mesh(bundleGeometry, bundleMaterial);
-    pouch.scale.set(.24, .19, .18);
-    pouch.castShadow = true;
-    pouch.name = 'Pouch';
-    bundle.add(pouch);
-    const wood = new THREE.Group();
-    wood.name = 'Wood';
-    for (let i = 0; i < 3; i++) {
-      const log = new THREE.Mesh(carriedLogGeometry, carriedLogMaterial);
-      log.position.set(0, i === 2 ? .075 : 0, i === 2 ? 0 : (i === 0 ? -.055 : .055));
-      log.castShadow = true;
-      wood.add(log);
-    }
-    bundle.add(wood);
-    const hasWood = unit.carry?.resource === 'wood';
-    wood.visible = hasWood;
-    pouch.visible = !hasWood;
-    bundle.position.set(0, .99, .32);
-    bundle.visible = !!unit.carry && unit.carry.amount > 0;
-    anchor.add(bundle);
-    bundles.set(unit.id, bundle);
-  }
-  const leftGrip = new THREE.Vector3(), rightGrip = new THREE.Vector3();
   const skyUniforms = {
     horizon: { value: new THREE.Color(0xbcc9b9) },
     zenith: { value: new THREE.Color(0x779eb5) },
@@ -1128,26 +1068,29 @@ export function createThreeTerrainScene(state: GameState) {
   const preserveSightLine=(material:THREE.MeshStandardMaterial)=>{
     if(sightMaterials.has(material))return;
     sightMaterials.add(material);
+
     const original=material.onBeforeCompile.bind(material);
     const cacheKey=material.customProgramCacheKey();
     material.onBeforeCompile=(shader,renderer)=>{
       original(shader,renderer);
       shader.uniforms.subjectView=sightLine;
       shader.uniforms.subjectBlend=opening;
-      shader.fragmentShader='uniform vec4 subjectView; uniform float subjectBlend;\n'+shader.fragmentShader;
+      shader.uniforms.sightAspect=sightAspect;
+      shader.fragmentShader='uniform vec4 subjectView; uniform float subjectBlend; uniform vec2 sightAspect;\n'+shader.fragmentShader;
       shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
         if (subjectBlend > 0.001 && vViewPosition.z < subjectView.z + 0.18) {
           vec2 offset = vViewPosition.xy * subjectView.z / max(0.1, vViewPosition.z) - subjectView.xy;
-          float distanceRatio = length(offset) / max(0.01, subjectView.w);
+          float distanceRatio = length(offset * mix(sightAspect, vec2(1.0), smoothstep(0.01, 0.62, -offset.y))) / max(0.01, subjectView.w);
           if (distanceRatio < 1.35) {
-            float coverage = subjectBlend * (1.0 - smoothstep(0.83, 1.35, distanceRatio));
+            float front = sightAspect.x > 1.0 ? smoothstep(-0.16, 0.17, subjectView.z - vViewPosition.z) : 1.0;
+            float coverage = subjectBlend * front * (1.0 - smoothstep(0.83, 1.35, distanceRatio));
             float noiseSample = fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056,0.00583715))));
             if (noiseSample < coverage) discard;
           }
         }
       `);
     };
-    material.customProgramCacheKey=()=>cacheKey+'-subject-v1';
+    material.customProgramCacheKey=()=>cacheKey+'-subject-v3';
     material.needsUpdate=true;
   };
   let appliedSeason = -1;
@@ -1443,38 +1386,6 @@ export function createThreeTerrainScene(state: GameState) {
     }
   };
   updateEnvironment(state);
-  const destinations = new Map<string, THREE.Vector3>();
-  // Animation is driven by simulation state, never by an invented work order.
-  type Motion = 'hunt' | 'idle' | 'walk' | 'carry' | 'chop' | 'mine' | 'gather' | 'build' | 'sow' | 'till' | 'work' | 'eat' | 'fish' | 'deliver' | 'pickup';
-  const gaitPhases = new Map<string, number>();
-  const motions = new Map<string, Motion>();
-  const workMotions = new Map<string, Motion>();
-  const previousCargo = new Map<string, {resource:string; amount:number}>();
-  const deliveryTime = new Map<string, number>();
-  const pickupTime = new Map<string, number>();
-  const workTargets = new Map<string, { x: number; y: number }>();
-  const actorModels = new Map<string, { model: THREE.Group; ground: number; joints: Map<string, THREE.Object3D>; leftHand?: THREE.Object3D; rightHand?: THREE.Object3D }>();
-  const motionFor = (unit: GameState['units'][number], targetKind?: string, buildingKind?: string): Motion => {
-    switch (unit.action) {
-      case 'hunting': case 'combat': return targetKind && isSpecies(targetKind) ? 'hunt' : 'idle';
-      case 'gathering':
-        return targetKind === 'tree' ? 'chop' : targetKind === 'stone' || targetKind === 'ore' ? 'mine' : targetKind === 'fishery' ? 'fish' : 'gather';
-      case 'building': return 'build';
-      case 'planting': return 'sow';
-      case 'farming': return 'till';
-      case 'working': return buildingKind === 'farm' ? 'till' : 'work';
-      case 'smelting': case 'copying': case 'researching': case 'crafting': case 'cooking': return 'work';
-      case 'eating': return 'eat';
-      default: return 'idle';
-    }
-  };
-  const pulse = (phase: number, a: number, b: number, c: number, d: number) =>
-    THREE.MathUtils.smoothstep(phase, a, b) * (1 - THREE.MathUtils.smoothstep(phase, c, d));
-  const period: Record<Motion, number> = {
-    hunt: 1, idle: 4, walk: .78, carry: .92, chop: 1.65, mine: 1.9, gather: 3.2,
-    build: 3.8, sow: 3.6, till: 2.2, work: 2.4, eat: 1.8, fish: 3.4, deliver: 1.05, pickup: 1.05,
-  };
-
   let disposed = false;
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
@@ -1552,79 +1463,9 @@ export function createThreeTerrainScene(state: GameState) {
       // Retain procedural trees when the optional model cannot load.
     });
 
-  const personLoader = new GLTFLoader();
-  const peopleReady = Promise.all([
-    personLoader.loadAsync(new URL('art/3d/person-prototype.glb?v=e5593ee', document.baseURI).href),
-    personLoader.loadAsync(new URL('art/3d/person-female.glb?v=e5593ee', document.baseURI).href).catch(() => null),
-    personLoader.loadAsync(new URL('art/3d/person-child.glb?v=e5593ee', document.baseURI).href).catch(() => null),
-    personLoader.loadAsync(new URL('art/3d/person-elder.glb?v=e5593ee', document.baseURI).href).catch(() => null),
-    personLoader.loadAsync(new URL('art/3d/person-elder-female.glb?v=e5593ee', document.baseURI).href).catch(() => null),
-  ]).then(([{ scene: model }, female, child, elder, elderFemale]) => {
-      if (disposed || people.length === 0) {
-        disposeModel(model);
-        if (female) disposeModel(female.scene);
-        if (child) disposeModel(child.scene);
-        if (elder) disposeModel(elder.scene);
-        if (elderFemale) disposeModel(elderFemale.scene);
-        return;
-      }
-      people.forEach(({ anchor, fallback, unit }, index) => {
-        const person = (unit.age < 5 && child ? child.scene : unit.age >= 14 && unit.sex === 'F' && elderFemale ? elderFemale.scene : unit.age >= 14 && elder && unit.sex !== 'F' ? elder.scene : unit.sex === 'F' && female ? female.scene : model).clone(true);
-        person.rotation.y = 0;
-        anchor.rotation.y = index * 2.39996;
-        const identity = Array.from(unit.id).reduce((value, char) => Math.imul(value ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
-        const stature = unit.age < 3 ? 0.62 : unit.age < 5 ? 0.8 : 0.91 + hash(identity, 1211) * 0.17;
-        const build = 0.88 + hash(identity, 1213) * 0.24;
-        const depth = 0.92 + hash(identity, 1217) * 0.16;
-        person.scale.set(stature * build * (unit.sex === 'F' ? 0.94 : 1.03), stature, stature * depth);
-        const beard = unit.age >= 5 && unit.sex !== 'F' && hash(identity, 1201) > 0.48;
-        const knot = unit.age >= 5 && hash(identity, 1203) > 0.65;
-        person.traverse(object => {
-          if (object.name.startsWith('VariantBeard')) object.visible = beard;
-          if (object.name.startsWith('VariantKnot')) object.visible = knot;
-        });
-        const skinColors = [0xa47756, 0x916347, 0xb98a65, 0x79523c];
-        const hideColors = [0x765034, 0x8c7049, 0x655a40, 0x95613e];
-        person.traverse((object) => {
-          if (!(object instanceof THREE.Mesh)) return;
-          object.castShadow = true;
-          const recolor = (source: THREE.Material) => {
-            const material = source.clone();
-            if (material instanceof THREE.MeshStandardMaterial) {
-              if (source.name === 'Skin') material.color.setHex(skinColors[identity % skinColors.length]);
-              if (source.name === 'Tanned hide')
-                material.color.setHex(hideColors[(identity >>> 8) % hideColors.length]);
-              if (source.name === 'Dark hair' && unit.age >= 14) material.color.setHex(0x77736a);
-            }
-            return material;
-          };
-          object.material = Array.isArray(object.material)
-            ? object.material.map(recolor)
-            : recolor(object.material);
-        });
-        // Ground the actual exported mesh rather than assuming its origin is at the soles.
-        person.updateMatrixWorld(true);
-        const bounds = new THREE.Box3().setFromObject(person);
-        if (Number.isFinite(bounds.min.y)) person.position.y -= bounds.min.y;
-        anchor.remove(fallback);
-        anchor.add(person);
-        const joints = new Map<string, THREE.Object3D>();
-        for (const side of ['L', 'R']) for (const name of ['Hip', 'Knee', 'Shoulder', 'Elbow']) {
-          const joint = person.getObjectByName(name + '_' + side);
-          if (joint) joints.set(name + '_' + side, joint);
-        }
-        const hand = (side: string) => joints.get('Elbow_' + side)?.children.find(part => /^Hand/i.test(part.name));
-        actorModels.set(unit.id, { model: person, ground: person.position.y, joints, leftHand: hand('L'), rightHand: hand('R') });
-        const bundle = bundles.get(unit.id);
-        if (bundle) {
-          bundle.position.set(0, .99 * stature, .32 * stature);
-          bundle.scale.multiplyScalar(stature);
-        }
-      });
-    })
-    .catch(() => {
-      // Keep the technical silhouette if the optional model fails.
-    });
+  const people = createValleyPeople(scene, camera, groundHeight, shadowGeometry, shadowMaterial);
+  const peopleReady = people.update(state);
+  let selectedPerson: string | undefined;
 
   return {
     scene,
@@ -1632,21 +1473,10 @@ export function createThreeTerrainScene(state: GameState) {
     groundHeight,
     assetsReady: Promise.all([treesReady, peopleReady, animalsReady]),
     animalPosition: wildlife.position,
+    personPosition: people.position,
     pick(ray: THREE.Raycaster, next: GameState): Target | null {
-      const candidates = people.filter(({ anchor }) => anchor.visible);
-      const hits = ray.intersectObjects(candidates.map(({ anchor }) => anchor), true);
-      for (const hit of hits) {
-        let object: THREE.Object3D | null = hit.object;
-        while (object) {
-          const person = candidates.find(({ anchor }) => anchor === object);
-          if (person) {
-            const unit = next.units.find((entry) => entry.id === person.unit.id);
-            if (unit && isWorldPointRevealed(next, unit.x, unit.y))
-              return { type: 'unit', id: unit.id, x: unit.x, y: unit.y };
-          }
-          object = object.parent;
-        }
-      }
+      const person = people.pick(ray, next);
+      if (person) return person;
       const animal = wildlife.pick(ray,next);
       if (animal) return animal;
       const resources = Array.from(resourceMeshes.entries()).filter(([id]) => {
@@ -1700,6 +1530,7 @@ export function createThreeTerrainScene(state: GameState) {
     updateSelection(target: Target | null, next: GameState) {
       selection.visible = false;
       selectedAnimal=undefined;
+      selectedPerson=undefined;
       subjectRadius=0;
       if (!target) return;
       const item = target.type === 'unit' ? next.units.find((unit) => unit.id === target.id)
@@ -1707,6 +1538,10 @@ export function createThreeTerrainScene(state: GameState) {
         : target.type === 'building' ? next.buildings.find(b=>b.id===target.id && b.hp>0)
         : target.type === 'point' ? target : undefined;
       if (!item || !isWorldPointRevealed(next, item.x, item.y)) return;
+      if (target.type === 'unit') {
+        if (!target.id || !people.position(target.id)) return;
+        selectedPerson = target.id;
+      }
       if (target.type==='entity' && 'kind' in item && isSpecies(item.kind)) {
         if (!target.id || !wildlife.position(target.id)) return;
         selectedAnimal=target.id;
@@ -1719,6 +1554,13 @@ export function createThreeTerrainScene(state: GameState) {
         const mammoth='kind' in item && item.kind==='mammoth';
         subjectHeight= 'hp' in item && item.hp<=0 ? .35 : mammoth ? 1.6 : .95;
         subjectRadius=mammoth ? 3.05 : 1.68;
+        // Keep the working surface by the hands, clearing a narrow window
+        // around an upright worker rather than the entire neighbouring trunk.
+        if (selectedPerson && 'action' in item && (item.action==='sleeping'||item.age<1)) {
+          sightAspect.value.set(1.28,1.68);
+          subjectHeight=.22;
+        } else if (selectedPerson) sightAspect.value.set(2.65,1.23);
+        else sightAspect.value.set(1,1);
       }
       selection.visible = true;
     },
@@ -1735,49 +1577,13 @@ export function createThreeTerrainScene(state: GameState) {
         const entity = entities.get(id);
         mesh.visible = !!entity && entity.amount > 0 && isWorldPointRevealed(next, entity.x, entity.y);
       }
-      const byId = new Map(next.units.map((unit) => [unit.id, unit]));
-      const buildings = new Map(next.buildings.map((building) => [building.id, building]));
-      for (const { anchor, unit } of people) {
-        const current = byId.get(unit.id);
-        anchor.visible = !!current && isWorldPointRevealed(next, current.x, current.y);
-        if (!current || !anchor.visible) continue;
-        const destination = destinations.get(unit.id) ?? new THREE.Vector3();
-        destination.set(current.x, groundHeight(current.x, current.y), current.y);
-        destinations.set(unit.id, destination);
-        const target = current.targetId ? entities.get(current.targetId) : undefined;
-        const building = buildings.get(current.jobBuildingId ?? current.targetId ?? '');
-        let motion = motionFor(current, target?.kind, building?.kind);
-        if(motion==='hunt' && (!target || target.hp<=0 || Math.hypot(current.x-target.x,current.y-target.y)>3.05))motion='idle';
-        workMotions.set(unit.id, motion);
-        const workTarget = target ?? building ?? (current.tx !== undefined && current.ty !== undefined ? { x: current.tx, y: current.ty } : undefined);
-        if (workTarget && motion !== 'idle') workTargets.set(unit.id, workTarget);
-        else workTargets.delete(unit.id);
-        const oldCargo=previousCargo.get(unit.id);
-        const newCargo=current.carry;
-        const nearDepot=next.buildings.find(b=>(b.kind==='storage'||b.kind==='depot')&&b.hp>0&&b.completed!==false&&Math.hypot(b.x-current.x,b.y-current.y)<4);
-        if(oldCargo && oldCargo.amount>0 && (!newCargo || newCargo.amount<oldCargo.amount) && nearDepot){
-          deliveryTime.set(unit.id,1.05);
-          workTargets.set(unit.id,nearDepot);
-        }
-        if(newCargo && newCargo.amount>0 && (!oldCargo || oldCargo.amount<newCargo.amount) && nearDepot){
-          pickupTime.set(unit.id,1.05);
-          workTargets.set(unit.id,nearDepot);
-        }
-        if(newCargo && newCargo.amount>0)previousCargo.set(unit.id,{resource:newCargo.resource,amount:newCargo.amount});
-        else previousCargo.delete(unit.id);
-        const bundle = bundles.get(unit.id);
-        if (bundle) {
-          bundle.visible = !!current.carry && current.carry.amount > 0;
-          const wood = current.carry?.resource === 'wood';
-          bundle.children[0].visible = !wood;
-          bundle.children[1].visible = wood;
-        }
-      }
+      void people.update(next);
     },
     animateUnits(dt: number) {
       let changed = animateWeather(dt);
       wildlife.animate(dt);
-      const tracked=selectedAnimal && wildlife.position(selectedAnimal);
+      changed = people.animate(dt) || changed;
+      const tracked = selectedPerson ? people.position(selectedPerson) : selectedAnimal && wildlife.position(selectedAnimal);
       if(tracked)selection.position.set(tracked.x,tracked.y+.08,tracked.z);
       let strength=0;
       if(selection.visible && subjectRadius>0){
@@ -1791,163 +1597,13 @@ export function createThreeTerrainScene(state: GameState) {
       }
       opening.value+=(strength-opening.value)*(1-Math.exp(-12*Math.min(dt,.1)));
       if(Math.abs(opening.value-strength)<.003)opening.value=strength;
-      for (const { anchor, unit } of people) {
-        const shadow = contactShadows.get(unit.id);
-        if (!shadow) continue;
-        shadow.visible = anchor.visible;
-        shadow.position.set(anchor.position.x, groundHeight(anchor.position.x, anchor.position.z) + 0.035, anchor.position.z);
-      }
-      const blend = 1 - Math.exp(-12 * Math.min(dt, 0.1));
-      for (const { anchor, unit } of people) {
-        const destination = destinations.get(unit.id);
-        if (!anchor.visible || !destination) continue;
-        const dx = destination.x - anchor.position.x;
-        const dz = destination.z - anchor.position.z;
-        const moving = Math.hypot(dx, dz) > .025;
-        const carrying = bundles.get(unit.id)?.visible === true;
-        const delivery=deliveryTime.get(unit.id)??0;
-        const pickup=pickupTime.get(unit.id)??0;
-        if(pickup>0)pickupTime.set(unit.id,Math.max(0,pickup-Math.min(dt,.1)));
-        if(delivery>0 && !moving)deliveryTime.set(unit.id,Math.max(0,delivery-Math.min(dt,.1)));
-        const motion: Motion = moving ? (carrying?'carry':'walk') : delivery>0 ? 'deliver' : pickup>0 ? 'pickup' : carrying ? 'carry' : workMotions.get(unit.id) ?? 'idle';
-        const previous = motions.get(unit.id);
-        const start = motion === 'idle' && previous !== motion
-          ? (Array.from(unit.id).reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 0) % 100) / 100 * period.idle : 0;
-        const elapsed = (previous === motion ? (gaitPhases.get(unit.id) ?? start) : start) + Math.max(0, Math.min(dt, .1));
-        gaitPhases.set(unit.id, elapsed % period[motion]);
-        motions.set(unit.id, motion);
-        const cycle = (elapsed % period[motion]) / period[motion];
-        const phase = cycle * Math.PI * 2;
-        const actor = actorModels.get(unit.id);
-        if (actor) {
-          let lean = 0, bob = 0, sway = 0;
-          const walking = moving && (motion === 'walk' || motion === 'carry');
-          const bend = pulse(cycle, 0, .23, .68, 1);
-          const strike = pulse(cycle, 0, .58, .58, .82);
-          const hammer = pulse(cycle, .28, .4, .77, .93);
-          const placement = pulse(cycle, 0, .12, .21, .32);
-          const gesture = Math.sin(phase);
-          for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
-            const step = Math.sin(phase) * sign;
-            const effort = Math.sin(phase + (side === 'L' ? 0 : .6));
-            let hip = walking ? step * .34 : 0;
-            let knee = walking ? Math.max(0, -step) * .5 : 0;
-            let shoulder = walking ? -step * .28 : Math.sin(phase + sign) * .035;
-            let elbow = walking ? -.12 - Math.max(0, step) * .19 : -.07;
-            let armSide = 0;
-            switch (motion) {
-              case 'carry':
-                shoulder = -.48; elbow = -.85; armSide = side === 'L' ? .22 : -.22;
-                lean = .035; break;
-              case 'hunt': {
-                const thrust=pulse(cycle,.31,.52,.60,.89);
-                const windup=pulse(cycle,0,.22,.31,.51);
-                hip=-.24+sign*.15;knee=.45;
-                shoulder=side==='R'?.42*windup-1.28*thrust-.28:-.54-.22*windup;
-                elbow=side==='R'?-.92+.81*thrust:-.55;
-                armSide=sign*.17;lean=.12+.29*thrust-.12*windup;
-                bob=-.065-.065*thrust;sway=.08*(windup-thrust);
-                break;
-              }
-              case 'chop':
-                shoulder = side === 'R' ? -.40 - 1.45 * strike : -.3 - .45 * strike;
-                elbow = -.25 - .5 * strike; knee = .12 * (1 - strike); lean = .20 * (1 - strike);
-                break;
-              case 'mine':
-                shoulder = -.45 - (side === 'R' ? 1.3 : 1.0) * strike;
-                elbow = -.45 - .4 * strike; hip = -.15 * (1 - strike);
-                knee = .35 * (1 - strike); lean = .34 * (1 - strike); bob = -.075 * (1 - strike);
-                break;
-              case 'pickup':
-              case 'deliver': {
-                const lower=motion==='pickup'?pulse(cycle,0,.20,.42,.85):pulse(cycle,0,.32,.64,1);
-                hip=-.32*lower;knee=.58*lower;lean=.32*lower;bob=-.10*lower;
-                shoulder=-.62-.48*lower;elbow=-.78+.62*lower;
-                break;
-              }
-              case 'gather':
-                hip = -.5 * bend; knee = .91 * bend;
-                shoulder = -(side === 'R' ? .66 : .38) * bend;
-                elbow = -.15 - .28 * (1 - bend); lean = .28 * bend; bob = -.12 * bend;
-                break;
-              case 'build':
-                hip = -.20 * placement; knee = .35 * placement;
-                shoulder = -.6 * placement - .44 * hammer - (side === 'R' ? .65 * hammer * (.5 + .5 * Math.sin(elapsed * 13)) : 0);
-                elbow = -.55 * placement - .48 * hammer;
-                lean = .22 * placement + .10 * hammer; bob = -.05 * placement;
-                break;
-              case 'sow':
-                hip = -.27 * bend; knee = .52 * bend; lean = .24 * bend; bob = -.075 * bend;
-                shoulder = side === 'R' ? -.35 - .44 * bend : -.36 * bend;
-                elbow = -.4 * bend; armSide = side === 'R' ? .42 * pulse(cycle, .24, .4, .56, .79) : 0;
-                break;
-              case 'till':
-                hip = -.18 * bend; knee = .35 * bend; lean = .27 * bend; bob = -.05 * bend;
-                shoulder = -.5 * bend - .35 * gesture; elbow = -.45; break;
-              case 'fish':
-                shoulder = side === 'R' ? -.6 - .4 * strike : -.3 - .2 * strike;
-                elbow = -.6; lean = .12 * bend; break;
-              case 'work':
-                shoulder = -.45 + effort * .32; elbow = -.45 + effort * .21; lean = .06; break;
-              case 'eat':
-                shoulder = side === 'R' ? -.65 : -.22; elbow = side === 'R' ? -1.0 + effort * .15 : -.4; break;
-            }
-            for (const [name, angle] of [['Hip', hip], ['Knee', knee], ['Shoulder', shoulder], ['Elbow', elbow]] as const) {
-              const joint = actor.joints.get(name + '_' + side);
-              if (!joint) continue;
-              if (Math.abs(joint.rotation.x - angle) > .0005) {
-                joint.rotation.x += (angle - joint.rotation.x) * blend;
-                changed = true;
-              }
-              if (name === 'Shoulder') joint.rotation.z += (armSide - joint.rotation.z) * blend;
-            }
-          }
-          if (walking) { bob += .016 * (1 - Math.cos(phase * 2)); sway = .022 * Math.cos(phase); }
-          if (motion === 'idle') sway = .009 * gesture;
-          actor.model.rotation.x += (lean - actor.model.rotation.x) * blend;
-          actor.model.rotation.z += (sway - actor.model.rotation.z) * blend;
-          actor.model.position.y += (actor.ground + bob * actor.model.scale.y - actor.model.position.y) * blend;
-          if (carrying && actor.leftHand && actor.rightHand) {
-            const bundle = bundles.get(unit.id);
-            if (bundle) {
-              actor.leftHand.getWorldPosition(leftGrip);
-              actor.rightHand.getWorldPosition(rightGrip);
-              anchor.worldToLocal(leftGrip);
-              anchor.worldToLocal(rightGrip);
-              bundle.position.copy(leftGrip).add(rightGrip).multiplyScalar(.5);
-            }
-          }
-          changed = true;
-        }
-        if (!moving) {
-          anchor.position.copy(destination);
-          const target = workTargets.get(unit.id);
-          if (target && motion !== 'carry') {
-            const tx = target.x - anchor.position.x, tz = target.y - anchor.position.z;
-            if (Math.hypot(tx, tz) > .08) {
-              const angle = Math.atan2(tx, tz);
-              const delta = Math.atan2(Math.sin(angle - anchor.rotation.y), Math.cos(angle - anchor.rotation.y));
-              if (Math.abs(delta) > .002) { anchor.rotation.y += delta * blend; changed = true; }
-            }
-          }
-        }
-        if (!moving) continue;
-        if (Math.hypot(dx, dz) > 0.025) {
-          const angle = Math.atan2(dx, dz);
-          const delta = Math.atan2(Math.sin(angle - anchor.rotation.y), Math.cos(angle - anchor.rotation.y));
-          anchor.rotation.y += delta * blend;
-        }
-        if (anchor.position.distanceToSquared(destination) > 100) anchor.position.copy(destination);
-        else anchor.position.lerp(destination, blend);
-        changed = true;
-      }
       return changed;
     },
     dispose() {
       disposed = true;
       wildlife.dispose();
       trees.forEach(({ anchor }) => disposeModel(anchor));
-      people.forEach(({ anchor }) => disposeModel(anchor));
+      people.dispose();
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh && object.geometry !== geometry) object.geometry.dispose();
       });
@@ -1983,10 +1639,6 @@ export function createThreeTerrainScene(state: GameState) {
       emberMaterial.dispose();
       shoreGeometry.dispose();
       shoreMaterial.dispose();
-      bundleGeometry.dispose();
-      bundleMaterial.dispose();
-      carriedLogGeometry.dispose();
-      carriedLogMaterial.dispose();
       selectionGeometry.dispose();
       selectionMaterial.dispose();
       sun.shadow.dispose();
@@ -2018,8 +1670,6 @@ export function createThreeTerrainScene(state: GameState) {
       contactTexture.dispose();
       shadowGeometry.dispose();
       shadowMaterial.dispose();
-      markerGeometry.dispose();
-      markerMaterial.dispose();
       trunkGeometry.dispose();
       crownGeometry.dispose();
       rockGeometry.dispose();
