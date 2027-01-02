@@ -591,6 +591,9 @@ export function createThreeTerrainScene(state: GameState) {
   const depotRoof = new THREE.MeshStandardMaterial({color:0x998052,roughness:1});
   const storageThatch = new THREE.MeshStandardMaterial({color:0xb39a61,roughness:1});
   const storageWall = new THREE.MeshStandardMaterial({color:0x9b805b,roughness:1});
+  const stockGeo = new THREE.BoxGeometry(.42,.25,.32);
+  const stockWood = new THREE.MeshStandardMaterial({color:0x816044,roughness:1});
+  const stockFood = new THREE.MeshStandardMaterial({color:0x9d7750,roughness:1});
   const updateDepots = (next: GameState) => {
     const seen=new Set<string>();
     for(const b of next.buildings){
@@ -631,7 +634,24 @@ export function createThreeTerrainScene(state: GameState) {
         }
         for(let i=0;i<4;i++)beam(0,.45+i*.32,-1.15,3.3,.15,.12);
         }
+        // Shared inventory has no per-building allocation: show one symbolic
+        // stock display per kind, never a literal number of items.
+        const stock=new THREE.Group();stock.name='StockDisplay';
+        const food=b.kind==='storage';
+        for(let i=0;i<3;i++){
+          const m=new THREE.Mesh(food?stockGeo:loadWoodGeo,food?stockFood:stockWood);
+          m.position.set(-.55+i*.48,food?.68:.40,-.25);
+          m.rotation.y=i*.3;m.castShadow=true;stock.add(m);
+        }
+        root.add(stock);
         scene.add(root);depotMeshes.set(b.id,root);
+      }
+      const stock=root.getObjectByName('StockDisplay');
+      if(stock){
+        const food=b.kind==='storage';
+        const first=next.buildings.find(other=>other.kind===b.kind&&other.hp>0&&other.completed!==false&&isWorldPointRevealed(next,other.x,other.y));
+        const hasStock=food ? next.resources.food+next.resources.meat+next.resources.cooked+next.resources.fish+next.resources.cookedFish>0 : next.resources.wood>0;
+        stock.visible=first?.id===b.id&&hasStock;
       }
       root.position.set(b.x,groundHeight(b.x,b.y),b.y);
     }
@@ -1817,7 +1837,7 @@ export function createThreeTerrainScene(state: GameState) {
       frontierMaterials.forEach(material => material.dispose());
       oreGeo.dispose(); oreMat.dispose();
       Object.values(loadShapes).forEach(g=>g.dispose()); loadGeo.dispose(); loadWoodGeo.dispose(); loadMaterials.forEach(m=>m.dispose());
-      depotPostGeo.dispose(); depotBoardGeo.dispose(); depotWood.dispose(); depotFloor.dispose(); depotRoof.dispose(); storageThatch.dispose(); storageWall.dispose();
+      depotPostGeo.dispose(); depotBoardGeo.dispose(); depotWood.dispose(); depotFloor.dispose(); depotRoof.dispose(); storageThatch.dispose(); storageWall.dispose(); stockGeo.dispose(); stockWood.dispose(); stockFood.dispose();
       bushGeo.dispose(); bushMat.dispose(); berryGeo.dispose(); berryMat.dispose();
       stemGeo.dispose(); stemMat.dispose(); leafGeo.dispose(); leafMat.dispose();
       rippleGeo.dispose(); rippleMat.dispose();
