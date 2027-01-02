@@ -1410,6 +1410,8 @@ export function createThreeTerrainScene(state: GameState) {
   const gaitPhases = new Map<string, number>();
   const motions = new Map<string, Motion>();
   const workMotions = new Map<string, Motion>();
+  const previousCargo = new Map<string, {resource:string; amount:number}>();
+  const deliveryTime = new Map<string, number>();
   const workTargets = new Map<string, { x: number; y: number }>();
   const actorModels = new Map<string, { model: THREE.Group; ground: number; joints: Map<string, THREE.Object3D>; leftHand?: THREE.Object3D; rightHand?: THREE.Object3D }>();
   const motionFor = (unit: GameState['units'][number], targetKind?: string, buildingKind?: string): Motion => {
@@ -1565,6 +1567,15 @@ export function createThreeTerrainScene(state: GameState) {
         }
         const hand = (side: string) => joints.get('Elbow_' + side)?.children.find(part => /^Hand/i.test(part.name));
         actorModels.set(unit.id, { model: person, ground: person.position.y, joints, leftHand: hand('L'), rightHand: hand('R') });
+        const oldCargo=previousCargo.get(unit.id);
+        const newCargo=current.carry;
+        const nearDepot=next.buildings.find(b=>(b.kind==='storage'||b.kind==='depot')&&b.hp>0&&b.completed!==false&&Math.hypot(b.x-current.x,b.y-current.y)<4);
+        if(oldCargo && oldCargo.amount>0 && (!newCargo || newCargo.amount<oldCargo.amount) && nearDepot){
+          deliveryTime.set(unit.id,.85);
+          workTargets.set(unit.id,nearDepot);
+        }
+        if(newCargo && newCargo.amount>0)previousCargo.set(unit.id,{resource:newCargo.resource,amount:newCargo.amount});
+        else previousCargo.delete(unit.id);
         const bundle = bundles.get(unit.id);
         if (bundle) {
           bundle.position.set(0, .99 * stature, .32 * stature);
@@ -1708,7 +1719,9 @@ export function createThreeTerrainScene(state: GameState) {
         const dz = destination.z - anchor.position.z;
         const moving = Math.hypot(dx, dz) > .025;
         const carrying = bundles.get(unit.id)?.visible === true;
-        const motion: Motion = carrying ? 'carry' : moving ? 'walk' : workMotions.get(unit.id) ?? 'idle';
+        const delivery=deliveryTime.get(unit.id)??0;
+        if(delivery>0)deliveryTime.set(unit.id,Math.max(0,delivery-Math.min(dt,.1)));
+        const motion: Motion = moving ? (carrying?'carry':'walk') : delivery>0 ? 'gather' : carrying ? 'carry' : workMotions.get(unit.id) ?? 'idle';
         const previous = motions.get(unit.id);
         const start = motion === 'idle' && previous !== motion
           ? (Array.from(unit.id).reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 0) % 100) / 100 * period.idle : 0;
