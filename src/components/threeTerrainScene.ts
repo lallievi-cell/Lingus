@@ -527,6 +527,16 @@ export function createThreeTerrainScene(state: GameState) {
   const loadGeo = new THREE.DodecahedronGeometry(.23,0);
   const loadWoodGeo = new THREE.CylinderGeometry(.065,.085,.72,7);
   loadWoodGeo.rotateZ(Math.PI/2);
+  const loadShapes = {
+    food:new THREE.SphereGeometry(.11,8,6),
+    fish:new THREE.SphereGeometry(.24,10,6),
+    pelt:new THREE.PlaneGeometry(.65,.48,4,3),
+    ingot:new THREE.BoxGeometry(.32,.12,.18),
+    pottery:new THREE.LatheGeometry([new THREE.Vector2(.08,0),new THREE.Vector2(.16,.04),new THREE.Vector2(.19,.17),new THREE.Vector2(.12,.29),new THREE.Vector2(.14,.32),new THREE.Vector2(.11,.32),new THREE.Vector2(.09,.28),new THREE.Vector2(.14,.16),new THREE.Vector2(.06,.04)],16),
+    coin:new THREE.CylinderGeometry(.09,.09,.025,16),
+    shaft:new THREE.CylinderGeometry(.022,.028,.65,7),
+    blade:new THREE.ConeGeometry(.09,.23,4),
+  };
   const loadMaterials = new Map<string, THREE.MeshStandardMaterial>();
   const loadColors: Record<string,number> = {wood:0x795537,stone:0x8c8b80,ore:0x88705a,food:0x8a493b,meat:0x98594b,cooked:0x79513a,fish:0x81969a,cookedFish:0x9b7955,pelt:0x9b805e,seed:0xb8a16b,ingot:0x777b80,tool:0x77736a,spear:0x826142,pottery:0xa66e4d,metalArms:0x777e83,coin:0xb49a55};
   const updateGroundLoads = (next: GameState) => {
@@ -541,12 +551,29 @@ export function createThreeTerrainScene(state: GameState) {
         root=new THREE.Group();root.userData.kind=kind;
         let mat=loadMaterials.get(kind);
         if(!mat){mat=new THREE.MeshStandardMaterial({color:loadColors[kind]??0x8e8068,roughness:.9});loadMaterials.set(kind,mat);}
-        for(let i=0;i<3;i++){
-          const m=new THREE.Mesh(kind==='wood'?loadWoodGeo:loadGeo,mat);
-          m.position.set((i-1)*.19,.11+(i===1?.08:0),i===1?.12:-.08);
-          m.rotation.y=i*.65;
-          if(kind!=='wood')m.scale.set(1.15,.55,.85);
-          m.castShadow=true;root.add(m);
+        const add = (geo:THREE.BufferGeometry,x:number,y:number,z:number,sx=1,sy=1,sz=1) => {
+          const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;root!.add(m);return m;
+        };
+        if(kind==='pottery'){
+          add(loadShapes.pottery,0,0,0);
+        }else if(kind==='pelt'){
+          const hide=add(loadShapes.pelt,0,.045,0);hide.rotation.x=-Math.PI/2;mat.side=THREE.DoubleSide;
+        }else if(kind==='spear'||kind==='tool'||kind==='metalArms'){
+          const shaft=add(loadShapes.shaft,0,.06,0);shaft.rotation.z=Math.PI/2;
+          const blade=add(loadShapes.blade,.37,.06,0);blade.rotation.z=-Math.PI/2;
+        }else if(kind==='fish'||kind==='cookedFish'){
+          add(loadShapes.fish,0,.09,0,1.4,.35,.48);
+          const tail=add(loadShapes.blade,-.34,.09,0,.7,.7,.4);tail.rotation.z=Math.PI/2;
+        }else if(kind==='food'||kind==='seed'){
+          for(let i=0;i<9;i++){const angle=i*2.39996;add(loadShapes.food,Math.cos(angle)*.19,.10+hash(i,772)*.08,Math.sin(angle)*.19,1,kind==='seed'?.5:1,1);}
+        }else{
+          for(let i=0;i<3;i++){
+            const geo=kind==='wood'?loadWoodGeo:kind==='ingot'?loadShapes.ingot:kind==='coin'?loadShapes.coin:loadGeo;
+            const m=add(geo,(i-1)*.19,.11+(i===1?.08:0),i===1?.12:-.08);
+            m.rotation.y=i*.65;
+            if(kind==='meat'||kind==='cooked')m.scale.set(1.3,.45,.75);
+            else if(geo===loadGeo)m.scale.set(1.15,.55,.85);
+          }
         }
         scene.add(root);groundLoads.set(e.id,root);resourceMeshes.set(e.id,root);
       }
@@ -1719,7 +1746,7 @@ export function createThreeTerrainScene(state: GameState) {
       frontierBackground.material.dispose();
       frontierMaterials.forEach(material => material.dispose());
       oreGeo.dispose(); oreMat.dispose();
-      loadGeo.dispose(); loadWoodGeo.dispose(); loadMaterials.forEach(m=>m.dispose());
+      Object.values(loadShapes).forEach(g=>g.dispose()); loadGeo.dispose(); loadWoodGeo.dispose(); loadMaterials.forEach(m=>m.dispose());
       bushGeo.dispose(); bushMat.dispose(); berryGeo.dispose(); berryMat.dispose();
       stemGeo.dispose(); stemMat.dispose(); leafGeo.dispose(); leafMat.dispose();
       rippleGeo.dispose(); rippleMat.dispose();
