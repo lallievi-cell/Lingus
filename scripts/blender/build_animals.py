@@ -96,3 +96,41 @@ for sign,side in [(-1,"L"),(1,"R")]:
 
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"deer-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"deer-prototype.glb").resolve()),export_format="GLB")
+
+
+# FAUNA.02 — wolf, same coordinate convention and articulated naming.
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+fur=material("Wolf ash coat",(.24,.235,.21))
+saddle=material("Wolf dark saddle",(.115,.12,.115))
+light=material("Wolf pale underside",(.45,.42,.34))
+oval("Torso",(0,.04,.69),(.22,.53,.25),fur)
+oval("Chest",(0,-.32,.72),(.23,.27,.29),fur)
+oval("Haunch",(0,.38,.65),(.20,.26,.23),fur)
+oval("Saddle",(0,.05,.84),(.18,.48,.12),saddle)
+oval("Belly",(0,.04,.54),(.16,.38,.12),light)
+neck=pivot("Neck",(0,-.35,.78))
+attach(limb("Ruff",(0,-.29,.72),(0,-.55,.96),.23,.15,fur),neck)
+head=pivot("Head",(0,-.55,.96),neck)
+attach(oval("Skull",(0,-.59,.99),(.15,.19,.15),fur),head)
+attach(oval("Muzzle",(0,-.78,.92),(.09,.19,.085),light),head)
+attach(oval("Nose",(0,-.94,.94),(.073,.045,.045),hoof),head)
+for sign,side in [(-1,"L"),(1,"R")]:
+    attach(oval("Eye_"+side,(sign*.139,-.68,1.02),(.022,.029,.019),eye),head)
+    attach(limb("Ear_"+side,(sign*.10,-.55,1.08),(sign*.14,-.52,1.30),.077,.009,fur),head)
+    for rear,label in [(False,"Front"),(True,"Hind")]:
+        y=.37 if rear else -.31
+        hip=(sign*.15,y,.68)
+        knee=(sign*.15,y+(-.13 if rear else .015),.39)
+        ankle=(sign*.15,y+(.06 if rear else .01),.13)
+        upper=pivot(label+"Hip_"+side,hip)
+        lower=pivot(label+"Knee_"+side,knee,upper)
+        foot=pivot(label+"Hock_"+side,ankle,lower)
+        attach(limb("Upper leg",hip,knee,.095 if rear else .07,.043,fur),upper)
+        attach(limb("Shin",knee,ankle,.043,.027,fur),lower)
+        attach(oval("Paw",(sign*.15,ankle[1]-.045,.06),(.057,.095,.06),saddle),foot)
+tail=pivot("Tail",(0,.50,.72))
+attach(limb("Tail base",(0,.50,.72),(0,.78,.56),.095,.105,fur),tail)
+attach(limb("Tail plume",(0,.78,.56),(0,1.07,.37),.105,.022,saddle),tail)
+bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-prototype.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out/"wolf-prototype.glb").resolve()),export_format="GLB")
