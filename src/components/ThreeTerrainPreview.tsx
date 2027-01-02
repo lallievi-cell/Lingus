@@ -6,6 +6,7 @@ import { SSAOPass } from 'three/addons/postprocessing/SSAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { GameState, Target } from '../game/types';
+import { getWorldSize } from '../game/worldDimensions';
 import type { MapOrderFeedback } from './mapOrderFeedback';
 import { createThreeTerrainScene } from './threeTerrainScene';
 
@@ -54,7 +55,15 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     controls.maxDistance = 260;
     controls.minPolarAngle = Math.PI / 8;
     controls.maxPolarAngle = Math.PI / 2.5;
-    controls.enablePan = false;
+    controls.enablePan = true;
+    controls.screenSpacePanning = false;
+    controls.panSpeed = 1;
+    controls.touches.ONE = THREE.TOUCH.PAN;
+    controls.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+    controls.mouseButtons.LEFT = THREE.MOUSE.PAN;
+    controls.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+    controls.minPolarAngle = THREE.MathUtils.degToRad(20);
+    controls.maxPolarAngle = THREE.MathUtils.degToRad(55);
     controls.update();
 
     // Opt-in until the extra render targets are validated on mobile.
@@ -136,6 +145,12 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       const changed = terrain.animateUnits((now - previousFrame) / 1000);
       previousFrame = now;
       controls.update();
+      const size = getWorldSize(latest.current.state);
+      const x = THREE.MathUtils.clamp(controls.target.x,0,size);
+      const z = THREE.MathUtils.clamp(controls.target.z,0,size);
+      terrain.camera.position.x += x-controls.target.x;
+      terrain.camera.position.z += z-controls.target.z;
+      controls.target.x=x; controls.target.z=z;
       if (changed) drawScene();
       frame = window.requestAnimationFrame(animate);
     };
