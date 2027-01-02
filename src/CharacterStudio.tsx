@@ -112,7 +112,7 @@ export default function CharacterStudio() {
           if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
         };
         const chopping = actionRef.current === 'chop';
-        const idle = !walking && !working && !chopping && actionRef.current !== 'mine';
+        const idle = !walking && !working && !chopping && actionRef.current !== 'mine' && actionRef.current !== 'gather';
         const breath = Math.sin(t * 2.1);
         const glance = Math.sin(t * 0.47) * 0.12;
         const shift = Math.sin(t * 0.73);
@@ -179,6 +179,22 @@ export default function CharacterStudio() {
         const hand = model.getObjectByName('Hand_R');
         if (hand) { hand.getWorldPosition(axe.position); hand.getWorldQuaternion(axe.quaternion); axe.visible = true; }
       }
+      if (model && selected === 5 && actionRef.current === 'gather') {
+        const cycle = (t % 3.2) / 3.2;
+        const crouch = THREE.MathUtils.smoothstep(cycle,0,.28) * (1-THREE.MathUtils.smoothstep(cycle,.65,.95));
+        const reach = crouch * (.8+.2*Math.sin(t*8));
+        const set = (name:string,x:number,y:number,z:number) => {
+          const bone = model?.getObjectByName(name), rest = restRotations.get(name);
+          if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
+        };
+        set('Hip_L',-.65*crouch,0,0); set('Hip_R',-.65*crouch,0,0);
+        set('Knee_L',1.15*crouch,0,0); set('Knee_R',1.15*crouch,0,0);
+        set('Foot_L',-.5*crouch,0,0); set('Foot_R',-.5*crouch,0,0);
+        set('Spine',.35*crouch,0,0); set('Head',.18*crouch,0,0);
+        set('Shoulder_R',-.7*reach,0,.08); set('Elbow_R',.15+.35*(1-crouch),0,0);
+        set('Shoulder_L',-.4*crouch,0,-.1); set('Elbow_L',.45*crouch,0,0);
+        model.position.y = -.19*crouch;
+      }
       controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
@@ -188,7 +204,7 @@ export default function CharacterStudio() {
     <header style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
       <strong>LINGUS · Character Studio</strong>
       <select aria-label="Personaggio" value={selected} onChange={e=>setSelected(Number(e.target.value))}>{models.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>
-      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option></select>
+      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option><option value="gather">Raccolta vegetali (rig)</option></select>
       <span>{status || triangles.toLocaleString() + ' triangoli'}</span>
     </header>
     <div ref={host} style={{flex:1,minHeight:0,overflow:'hidden',touchAction:'none'}}/>
