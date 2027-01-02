@@ -83,6 +83,20 @@ def attach(o,parent):
     o.matrix_world=world
 
 # Fuse only stationary torso masses. Keep articulated neck and limbs separate.
+def fur_sprays(name, centers, mat, parent=None):
+    # One mesh per coat region, with tapered folded cards rather than hair particles.
+    import math
+    verts=[];faces=[]
+    for i,(x,y,z,length,width) in enumerate(centers):
+        sign=1 if x>=0 else -1
+        k=len(verts)
+        verts.extend([(x,y-width,z),(x,y+width,z),(x+sign*width*.6,y,z-length*.42),(x+sign*width*.25,y+.035*math.sin(i),z-length)])
+        faces.extend([(k,k+1,k+2),(k,k+2,k+3),(k+2,k+1,k+3)])
+    mesh=bpy.data.meshes.new(name);mesh.from_pydata(verts,[],faces);mesh.update()
+    obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj);mesh.materials.append(mat)
+    if parent:attach(obj,parent)
+    return obj
+
 def fuse_body(names, mat, voxel):
     parts=[o for o in bpy.context.scene.objects if o.type=="MESH" and o.name in names and o.parent is None]
     if len(parts)<2:return
@@ -199,6 +213,7 @@ for sign in [-1,1]:
     attach(oval("Inner ear",(sign*.119,-.575,1.17),(.036,.018,.073),light),head)
     attach(oval("Brow",(sign*.133,-.675,1.045),(.035,.060,.022),saddle),head)
 attach(oval("Lower jaw",(0,-.775,.865),(.082,.16,.042),fur),head)
+fur_sprays("Ruff silhouette",[(s*(.15+.018*r),-.46+i*.047,.87-r*.07,.11+.025*r,.035) for s in [-1,1] for r in range(3) for i in range(7)],fur,neck)
 # Preserve the unfused anatomy for the alpha variant.
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-anatomy-source.blend").resolve()))
 fuse_body({"Torso","Chest","Haunch"},fur,.023)
@@ -320,6 +335,7 @@ for sign in [-1,1]:
     attach(oval("Brow",(sign*.49,-1.72,2.61),(.075,.105,.045),wool_dark),head)
     attach(oval("Inner ear",(sign*.655,-1.35,2.48),(.055,.20,.29),wool_light),head)
 attach(oval("Lower jaw",(0,-1.76,1.98),(.38,.38,.18),wool),head)
+fur_sprays("Flank wool fringe",[(s*(.70+.035*r),-.95+i*.13,2.18-r*.25,.30+.07*r,.095) for s in [-1,1] for r in range(4) for i in range(17)],wool_dark)
 fuse_body({"Barrel torso","Shoulder hump","Rump"},wool,.065)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"mammoth-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"mammoth-prototype.glb").resolve()),export_format="GLB")
