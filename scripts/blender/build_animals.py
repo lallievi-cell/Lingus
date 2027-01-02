@@ -82,6 +82,30 @@ def attach(o,parent):
     o.parent=parent
     o.matrix_world=world
 
+# Fuse only stationary torso masses. Keep articulated neck and limbs separate.
+def fuse_body(names, mat, voxel):
+    parts=[o for o in bpy.context.scene.objects if o.type=="MESH" and o.name in names and o.parent is None]
+    if len(parts)<2:return
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:o.select_set(True)
+    bpy.context.view_layer.objects.active=parts[0]
+    bpy.ops.object.transform_apply(location=False,rotation=True,scale=True)
+    bpy.ops.object.join()
+    o=bpy.context.object
+    o.name="Continuous torso"
+    mod=o.modifiers.new("Anatomical union","REMESH")
+    mod.mode="VOXEL";mod.voxel_size=voxel
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    smooth=o.modifiers.new("Contour smoothing","SMOOTH")
+    smooth.factor=.7;smooth.iterations=4
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+    o.data.materials.clear();o.data.materials.append(mat)
+    for p in o.data.polygons:p.use_smooth=True
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project()
+    bpy.ops.object.mode_set(mode="OBJECT")
+
 body=oval("Torso",(0,.03,1.13),(.29,.65,.33),coat)
 oval("Chest",(0,-.38,1.13),(.27,.32,.35),coat)
 oval("Haunches",(0,.43,1.15),(.29,.30,.33),coat)
@@ -118,6 +142,7 @@ for sign,side in [(-1,"L"),(1,"R")]:
         attach(limb("Pastern",ankle,(sign*.19,ankle[1]-.045,.08),.026,.035,dark),foot)
         attach(oval("Hoof",(sign*.19,ankle[1]-.065,.065),(.047,.083,.065),hoof),foot)
 
+fuse_body({"Torso","Chest","Haunches"},coat,.028)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"deer-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"deer-prototype.glb").resolve()),export_format="GLB")
 
@@ -262,5 +287,6 @@ for sign in [-1,1]:
             x=sign*(.67+.07*(row==0))
             z=2.22-row*.29
             limb("Wool lock",(x,y,z),(x*1.06,y+.06,z-.42),.14,.015,wool_dark if (i+row)%3==0 else wool)
+fuse_body({"Barrel torso","Shoulder hump","Rump"},wool,.065)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"mammoth-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"mammoth-prototype.glb").resolve()),export_format="GLB")
