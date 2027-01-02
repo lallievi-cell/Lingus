@@ -447,8 +447,27 @@ export function createThreeTerrainScene(state: GameState) {
   };
   updateOreDetails(state);
 
-  const bushGeo = new THREE.IcosahedronGeometry(.48, 1);
-  const bushMat = new THREE.MeshStandardMaterial({color:0x526b39,roughness:1});
+  // Folded leaf sprays form a continuous irregular canopy in one shared mesh.
+  const leafPositions: number[] = [], leafColors: number[] = [];
+  const leafTint = new THREE.Color();
+  for(let i=0;i<110;i++){
+    const angle=i*2.39996, r=.12+hash(i,331)*.36;
+    const x=Math.cos(angle)*r,z=Math.sin(angle)*r,y=(hash(i,337)-.5)*.52;
+    const length=.13+hash(i,339)*.13, width=length*.36;
+    const dx=Math.cos(angle),dz=Math.sin(angle);
+    const base=[x,y,z], tip=[x+dx*length,y+.07,z+dz*length];
+    const left=[x+dx*length*.5-dz*width,y+.015,z+dz*length*.5+dx*width];
+    const right=[x+dx*length*.5+dz*width,y+.015,z+dz*length*.5-dx*width];
+    const ridge=[x+dx*length*.5,y+.055,z+dz*length*.5];
+    leafPositions.push(...base,...left,...ridge,...left,...tip,...ridge,...base,...ridge,...right,...ridge,...tip,...right);
+    leafTint.setHSL(.22+hash(i,341)*.055,.38,.25+hash(i,343)*.19);
+    for(let j=0;j<12;j++)leafColors.push(leafTint.r,leafTint.g,leafTint.b);
+  }
+  const bushGeo = new THREE.BufferGeometry();
+  bushGeo.setAttribute('position',new THREE.Float32BufferAttribute(leafPositions,3));
+  bushGeo.setAttribute('color',new THREE.Float32BufferAttribute(leafColors,3));
+  bushGeo.computeVertexNormals();
+  const bushMat = new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,side:THREE.DoubleSide,roughness:.94});
   const berryGeo = new THREE.SphereGeometry(.065,8,6);
   const berryMat = new THREE.MeshStandardMaterial({color:0x9c3445,roughness:.72});
   const stemGeo = new THREE.CylinderGeometry(.025,.04,.55,6);
