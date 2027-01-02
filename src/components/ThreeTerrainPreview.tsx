@@ -20,6 +20,10 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
   const cameraHome = useRef<(() => void) | null>(null);
   const cameraNorth = useRef<(() => void) | null>(null);
   const compass = useRef<HTMLSpanElement>(null);
+  const followId = useRef<string | null>(null);
+  const [following,setFollowing] = useState(false);
+  const selectedUnitId = selectedTarget?.type === 'unit' ? selectedTarget.id : null;
+  useEffect(()=>{followId.current=null;setFollowing(false);},[selectedUnitId]);
   const recenter = useRef<(() => void) | null>(null);
   const compass = useRef<HTMLSpanElement>(null);
 
@@ -165,6 +169,18 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
         else{delta.multiplyScalar(1-Math.exp(-6*dt));focusing=true;}
         controls.target.add(delta);terrain.camera.position.add(delta);
       }
+      let followChanged=false;
+      if(followId.current){
+        const unit=latest.current.state.units.find(u=>u.id===followId.current && u.hp>0);
+        if(unit){
+          const blend=1-Math.exp(-5*dt);
+          const dx=(unit.x-controls.target.x)*blend;
+          const dz=(unit.y-controls.target.z)*blend;
+          controls.target.x+=dx;controls.target.z+=dz;
+          terrain.camera.position.x+=dx;terrain.camera.position.z+=dz;
+          followChanged=Math.abs(dx)+Math.abs(dz)>.0001;
+        }else{followId.current=null;setFollowing(false);}
+      }
       const cameraChanged = controls.update();
       if(compass.current)compass.current.style.transform='rotate('+(-controls.getAzimuthalAngle())+'rad)';
       const size = getWorldSize(latest.current.state);
@@ -193,6 +209,11 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       pointers.add(event.pointerId);
       down = pointers.size === 1 ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
     };
+    const pointerMove = (event:PointerEvent) => {
+      if(followId.current && down && Math.hypot(event.clientX-down.x,event.clientY-down.y)>7){
+        followId.current=null;setFollowing(false);
+      }
+    };
     const pointerUp = (event: PointerEvent) => {
       pointers.delete(event.pointerId);
       const start = down;
@@ -210,6 +231,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     const cancel = () => { down = null; pointers.clear(); };
     renderer.domElement.addEventListener('pointerdown', pointerDown);
     renderer.domElement.addEventListener('pointerup', pointerUp);
+    renderer.domElement.addEventListener('pointermove', pointerMove);
     renderer.domElement.addEventListener('pointercancel', cancel);
     render();
     let mounted = true;
@@ -229,6 +251,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', pointerDown);
       renderer.domElement.removeEventListener('pointerup', pointerUp);
+      renderer.domElement.removeEventListener('pointermove', pointerMove);
       renderer.domElement.removeEventListener('pointercancel', cancel);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       ao?.dispose();
@@ -254,6 +277,9 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
         <button type="button" onClick={()=>recenter.current?.()} aria-label="Torna al villaggio" style={{minHeight:44,padding:'0 12px',borderRadius:8,background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',fontWeight:600}}>⌂ Villaggio</button>
       </div>}
       {!unavailable && <div style={{position:'absolute',right:12,bottom:12,display:'flex',gap:8,zIndex:4}}>
+        {selectedUnitId && <button type="button" aria-pressed={following} aria-label={following?'Smetti di seguire abitante':'Segui abitante'} onClick={()=>{followId.current=following?null:selectedUnitId;setFollowing(!following);}} style={{width:46,height:46,border:'1px solid #b6aa90',borderRadius:12,background:following?'#b89a61':'#24372d',color:following?'#24372d':'#eee7d8',display:'grid',placeItems:'center'}}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>
+        </button>}
         <button type="button" aria-label="Orienta la mappa a nord" title="Orienta a nord" onClick={()=>cameraNorth.current?.()} style={{width:46,height:46,border:'1px solid #b6aa90',borderRadius:12,background:'#24372d',color:'#eee7d8',display:'grid',placeItems:'center',boxShadow:'0 2px 8px #0005'}}>
           <span ref={compass} aria-hidden="true" style={{display:'block',fontSize:20,lineHeight:1}}>▲<span style={{display:'block',fontSize:10}}>N</span></span>
         </button>
