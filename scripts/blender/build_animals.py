@@ -134,3 +134,30 @@ attach(limb("Tail base",(0,.50,.72),(0,.78,.56),.095,.105,fur),tail)
 attach(limb("Tail plume",(0,.78,.56),(0,1.07,.37),.105,.022,saddle),tail)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"wolf-prototype.glb").resolve()),export_format="GLB")
+
+
+# FAUNA.03 — alpha variant, derived from the wolf with a broader ruff,
+# darker saddle, heavier shoulders and independent editable source.
+alpha_coat=material("Alpha charcoal coat",(.13,.14,.13))
+alpha_ruff=material("Alpha silver ruff",(.31,.32,.29))
+for obj in list(bpy.context.scene.objects):
+    if obj.type!="MESH": continue
+    for i,mat in enumerate(obj.data.materials):
+        if mat==fur: obj.data.materials[i]=alpha_coat
+        elif mat==light: obj.data.materials[i]=alpha_ruff
+    if obj.name in ("Torso","Chest","Haunch"):
+        obj.scale.x*=1.16
+    if obj.name=="Chest": obj.scale.z*=1.12
+    if obj.name=="Ruff": obj.scale.x*=1.24;obj.scale.y*=1.24
+    if obj.name=="Skull": obj.scale.x*=1.09
+# Layered neck tufts are fixed silhouette details, not a separate gameplay state.
+for sign in [-1,1]:
+    for i in range(3):
+        tuft=limb("Ruff tuft",(sign*.12,-.43+i*.065,.91-i*.05),(sign*(.26-i*.018),-.32+i*.09,.78-i*.07),.075,.008,alpha_ruff)
+        attach(tuft,neck)
+root=pivot("AlphaRoot",(0,0,0))
+for obj in list(bpy.context.scene.objects):
+    if obj!=root and obj.parent is None: attach(obj,root)
+root.scale=(1.12,1.12,1.12)
+bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-alpha.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out/"wolf-alpha.glb").resolve()),export_format="GLB")
