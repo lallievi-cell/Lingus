@@ -60,6 +60,9 @@ jobs:
           test -s public/art/3d/person-prototype.glb
           blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_animals.py
           test -s public/art/3d/deer-prototype.glb
+          test -s public/art/3d/wolf-prototype.glb
+          test -s public/art/3d/wolf-alpha.glb
+          test -s public/art/3d/mammoth-prototype.glb
 
       - name: Retain editable Blender sources
         uses: actions/upload-artifact@v4
