@@ -582,37 +582,6 @@ export function createThreeTerrainScene(state: GameState) {
     for(const [id,root] of groundLoads)if(!seen.has(id)){scene.remove(root);groundLoads.delete(id);resourceMeshes.delete(id);}
   };
   updateGroundLoads(state);
-  // MAP3D.03c: actual completed depots, with a raised timber platform.
-  const depots = new Map<string, THREE.Group>();
-  const depotPost = new THREE.CylinderGeometry(.11,.15,1,8);
-  const depotBoard = new THREE.BoxGeometry(2.8,.12,.24);
-  const depotBeam = new THREE.BoxGeometry(.15,.18,2.7);
-  const depotMat = new THREE.MeshStandardMaterial({color:0x79583b,roughness:.96});
-  const depotFloor = new THREE.MeshStandardMaterial({color:0xa18760,roughness:1});
-  const updateDepots = (next:GameState) => {
-    const seen=new Set<string>();
-    for(const b of next.buildings){
-      if(b.kind!=='depot'||b.hp<=0||b.completed===false||!isWorldPointRevealed(next,b.x,b.y))continue;
-      seen.add(b.id);
-      let root=depots.get(b.id);
-      if(!root){
-        root=new THREE.Group();
-        const add=(geo:THREE.BufferGeometry,mat:THREE.Material,x:number,y:number,z:number,sx=1,sy=1,sz=1)=>{
-          const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;root!.add(m);
-        };
-        for(const x of [-1.25,1.25])for(const z of [-1.15,1.15])add(depotPost,depotMat,x,.5,z);
-        for(let i=0;i<11;i++)add(depotBoard,depotFloor,0,.26,(i-5)*.24);
-        for(const x of [-1.2,1.2])add(depotBeam,depotMat,x,.12,0);
-        for(const z of [-1.2,1.2])add(depotBoard,depotMat,0,.85,z,1,.8,.6);
-        for(const x of [-1.25,1.25])add(depotBeam,depotMat,x,.85,0);
-        scene.add(root);depots.set(b.id,root);
-      }
-      root.position.set(b.x,groundHeight(b.x,b.y),b.y);
-    }
-    for(const [id,root] of depots)if(!seen.has(id)){scene.remove(root);depots.delete(id);}
-  };
-  updateDepots(state);
-
   // MAP3D.03c: a real depot, with a fixed empty storage structure.
   const depotMeshes = new Map<string, THREE.Group>();
   const depotPostGeo = new THREE.CylinderGeometry(.09,.13,1,8);
@@ -1614,18 +1583,6 @@ export function createThreeTerrainScene(state: GameState) {
           obj=obj.parent;
         }
       }
-      const depotHits=ray.intersectObjects([...depots.values()],true);
-      for(const hit of depotHits){
-        let object:THREE.Object3D|null=hit.object;
-        while(object){
-          const entry=[...depots].find(([,root])=>root===object);
-          if(entry){
-            const b=next.buildings.find(b=>b.id===entry[0]);
-            if(b&&b.hp>0&&isWorldPointRevealed(next,b.x,b.y))return {type:'building',id:b.id,x:b.x,y:b.y};
-          }
-          object=object.parent;
-        }
-      }
       const ground = ray.intersectObjects(groundMeshes, false)[0];
       if (ground && isWorldPointRevealed(next, ground.point.x, ground.point.z))
         return { type: 'point', x: ground.point.x, y: ground.point.z };
@@ -1663,7 +1620,6 @@ export function createThreeTerrainScene(state: GameState) {
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
       updateNaturalNodes(next);
       updateGroundLoads(next);
-      updateDepots(next);
       updateDepots(next);
       updateOreDetails(next);
       for (const [id, mesh] of resourceMeshes) {
@@ -1840,7 +1796,7 @@ export function createThreeTerrainScene(state: GameState) {
       frontierMaterials.forEach(material => material.dispose());
       oreGeo.dispose(); oreMat.dispose();
       Object.values(loadShapes).forEach(g=>g.dispose()); loadGeo.dispose(); loadWoodGeo.dispose(); loadMaterials.forEach(m=>m.dispose());
-      depotPost.dispose(); depotBoard.dispose(); depotBeam.dispose(); depotMat.dispose(); depotFloor.dispose();
+      depotPostGeo.dispose(); depotBoardGeo.dispose(); depotWood.dispose(); depotFloor.dispose(); depotRoof.dispose();
       bushGeo.dispose(); bushMat.dispose(); berryGeo.dispose(); berryMat.dispose();
       stemGeo.dispose(); stemMat.dispose(); leafGeo.dispose(); leafMat.dispose();
       rippleGeo.dispose(); rippleMat.dispose();
