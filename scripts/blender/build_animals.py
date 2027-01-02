@@ -17,16 +17,6 @@ def material(name, rgb):
     p.inputs["Roughness"].default_value = .91
     return m
 
-coat = material("Russet coat", (.34,.18,.085))
-dark = material("Dorsal coat", (.23,.115,.052))
-cream = material("Pale throat and rump", (.64,.48,.29))
-hoof = material("Hooves and nose", (.065,.045,.033))
-horn = material("Antler bone", (.49,.38,.24))
-eye = material("Eyes", (.018,.012,.008))
-coat_texture(coat,21)
-coat_texture(dark,22)
-coat_texture(cream,23)
-
 # Packed coat textures remain available in the exported GLB.
 def coat_texture(mat, seed):
     import math
@@ -47,6 +37,16 @@ def coat_texture(mat, seed):
     tex=nodes.new("ShaderNodeTexImage")
     tex.image=img
     mat.node_tree.links.new(tex.outputs["Color"],nodes.get("Principled BSDF").inputs["Base Color"])
+
+coat = material("Russet coat", (.34,.18,.085))
+dark = material("Dorsal coat", (.23,.115,.052))
+cream = material("Pale throat and rump", (.64,.48,.29))
+hoof = material("Hooves and nose", (.065,.045,.033))
+horn = material("Antler bone", (.49,.38,.24))
+eye = material("Eyes", (.018,.012,.008))
+coat_texture(coat,21)
+coat_texture(dark,22)
+coat_texture(cream,23)
 
 def oval(name, loc, scale, mat):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=loc)
