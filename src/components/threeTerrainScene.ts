@@ -1406,7 +1406,7 @@ export function createThreeTerrainScene(state: GameState) {
   updateEnvironment(state);
   const destinations = new Map<string, THREE.Vector3>();
   // Animation is driven by simulation state, never by an invented work order.
-  type Motion = 'idle' | 'walk' | 'carry' | 'chop' | 'mine' | 'gather' | 'build' | 'sow' | 'till' | 'work' | 'eat' | 'fish';
+  type Motion = 'idle' | 'walk' | 'carry' | 'chop' | 'mine' | 'gather' | 'build' | 'sow' | 'till' | 'work' | 'eat' | 'fish' | 'deliver';
   const gaitPhases = new Map<string, number>();
   const motions = new Map<string, Motion>();
   const workMotions = new Map<string, Motion>();
@@ -1431,7 +1431,7 @@ export function createThreeTerrainScene(state: GameState) {
     THREE.MathUtils.smoothstep(phase, a, b) * (1 - THREE.MathUtils.smoothstep(phase, c, d));
   const period: Record<Motion, number> = {
     idle: 4, walk: .78, carry: .92, chop: 1.65, mine: 1.9, gather: 3.2,
-    build: 3.8, sow: 3.6, till: 2.2, work: 2.4, eat: 1.8, fish: 3.4,
+    build: 3.8, sow: 3.6, till: 2.2, work: 2.4, eat: 1.8, fish: 3.4, deliver: 1.05,
   };
 
   let disposed = false;
@@ -1567,15 +1567,6 @@ export function createThreeTerrainScene(state: GameState) {
         }
         const hand = (side: string) => joints.get('Elbow_' + side)?.children.find(part => /^Hand/i.test(part.name));
         actorModels.set(unit.id, { model: person, ground: person.position.y, joints, leftHand: hand('L'), rightHand: hand('R') });
-        const oldCargo=previousCargo.get(unit.id);
-        const newCargo=current.carry;
-        const nearDepot=next.buildings.find(b=>(b.kind==='storage'||b.kind==='depot')&&b.hp>0&&b.completed!==false&&Math.hypot(b.x-current.x,b.y-current.y)<4);
-        if(oldCargo && oldCargo.amount>0 && (!newCargo || newCargo.amount<oldCargo.amount) && nearDepot){
-          deliveryTime.set(unit.id,.85);
-          workTargets.set(unit.id,nearDepot);
-        }
-        if(newCargo && newCargo.amount>0)previousCargo.set(unit.id,{resource:newCargo.resource,amount:newCargo.amount});
-        else previousCargo.delete(unit.id);
         const bundle = bundles.get(unit.id);
         if (bundle) {
           bundle.position.set(0, .99 * stature, .32 * stature);
@@ -1694,6 +1685,15 @@ export function createThreeTerrainScene(state: GameState) {
         const workTarget = target ?? building ?? (current.tx !== undefined && current.ty !== undefined ? { x: current.tx, y: current.ty } : undefined);
         if (workTarget && motion !== 'idle') workTargets.set(unit.id, workTarget);
         else workTargets.delete(unit.id);
+        const oldCargo=previousCargo.get(unit.id);
+        const newCargo=current.carry;
+        const nearDepot=next.buildings.find(b=>(b.kind==='storage'||b.kind==='depot')&&b.hp>0&&b.completed!==false&&Math.hypot(b.x-current.x,b.y-current.y)<4);
+        if(oldCargo && oldCargo.amount>0 && (!newCargo || newCargo.amount<oldCargo.amount) && nearDepot){
+          deliveryTime.set(unit.id,1.05);
+          workTargets.set(unit.id,nearDepot);
+        }
+        if(newCargo && newCargo.amount>0)previousCargo.set(unit.id,{resource:newCargo.resource,amount:newCargo.amount});
+        else previousCargo.delete(unit.id);
         const bundle = bundles.get(unit.id);
         if (bundle) {
           bundle.visible = !!current.carry && current.carry.amount > 0;
@@ -1720,8 +1720,8 @@ export function createThreeTerrainScene(state: GameState) {
         const moving = Math.hypot(dx, dz) > .025;
         const carrying = bundles.get(unit.id)?.visible === true;
         const delivery=deliveryTime.get(unit.id)??0;
-        if(delivery>0)deliveryTime.set(unit.id,Math.max(0,delivery-Math.min(dt,.1)));
-        const motion: Motion = moving ? (carrying?'carry':'walk') : delivery>0 ? 'gather' : carrying ? 'carry' : workMotions.get(unit.id) ?? 'idle';
+        if(delivery>0 && !moving)deliveryTime.set(unit.id,Math.max(0,delivery-Math.min(dt,.1)));
+        const motion: Motion = moving ? (carrying?'carry':'walk') : delivery>0 ? 'deliver' : carrying ? 'carry' : workMotions.get(unit.id) ?? 'idle';
         const previous = motions.get(unit.id);
         const start = motion === 'idle' && previous !== motion
           ? (Array.from(unit.id).reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 0) % 100) / 100 * period.idle : 0;
@@ -1760,6 +1760,12 @@ export function createThreeTerrainScene(state: GameState) {
                 elbow = -.45 - .4 * strike; hip = -.15 * (1 - strike);
                 knee = .35 * (1 - strike); lean = .34 * (1 - strike); bob = -.075 * (1 - strike);
                 break;
+              case 'deliver': {
+                const lower=pulse(cycle,0,.32,.64,1);
+                hip=-.32*lower;knee=.58*lower;lean=.32*lower;bob=-.10*lower;
+                shoulder=-.62-.48*lower;elbow=-.78+.62*lower;
+                break;
+              }
               case 'gather':
                 hip = -.5 * bend; knee = .91 * bend;
                 shoulder = -(side === 'R' ? .66 : .38) * bend;
