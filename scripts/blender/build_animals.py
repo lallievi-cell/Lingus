@@ -218,7 +218,6 @@ for sign in [-1,1]:
         tuft=limb("Ruff tuft",(sign*.12,-.43+i*.065,.91-i*.05),(sign*(.26-i*.018),-.32+i*.09,.78-i*.07),.075,.008,alpha_ruff)
         attach(tuft,neck)
 fuse_body({"Torso","Chest","Haunch"},alpha_coat,.023)
-fuse_body({"Torso","Chest","Haunch"},alpha_coat,.023)
 root=pivot("AlphaRoot",(0,0,0))
 for obj in list(bpy.context.scene.objects):
     if obj!=root and obj.parent is None: attach(obj,root)
@@ -226,17 +225,9 @@ root.scale=(1.12,1.12,1.12)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-alpha.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"wolf-alpha.glb").resolve()),export_format="GLB")
 
-# Reopen the unmodified common wolf after exporting alpha. Reacquire
-# material references because opening a blend invalidates old datablocks.
-bpy.ops.wm.open_mainfile(filepath=str((out/"wolf-prototype.blend").resolve()))
-fuse_body({"Torso","Chest","Haunch"},bpy.data.materials["Wolf ash coat"],.023)
-bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-prototype.blend").resolve()))
-bpy.ops.export_scene.gltf(filepath=str((out/"wolf-prototype.glb").resolve()),export_format="GLB")
-# Mammoth generation below reuses these materials.
+# Reacquire shared materials after opening the variant source.
 hoof=bpy.data.materials["Hooves and nose"]
 eye=bpy.data.materials["Eyes"]
-
-
 
 # FAUNA.04 — woolly mammoth, ground-contact feet and segmented trunk.
 bpy.ops.object.select_all(action="SELECT")
