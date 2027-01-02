@@ -139,6 +139,8 @@ for sign,side in [(-1,"L"),(1,"R")]:
         foot=pivot(label+"Hock_"+side,ankle,lower)
         attach(limb("Upper leg",hip,knee,.115 if rear else .085,.047,coat),upper)
         attach(limb("Shin",knee,ankle,.047,.026,dark),lower)
+        attach(oval("Knee transition",knee,(.052,.055,.067),coat),lower)
+        attach(oval("Hock transition",ankle,(.031,.035,.044),dark),foot)
         attach(limb("Pastern",ankle,(sign*.19,ankle[1]-.045,.08),.026,.035,dark),foot)
         attach(oval("Hoof",(sign*.19,ankle[1]-.065,.065),(.047,.083,.065),hoof),foot)
 
@@ -186,6 +188,8 @@ for sign,side in [(-1,"L"),(1,"R")]:
         foot=pivot(label+"Hock_"+side,ankle,lower)
         attach(limb("Upper leg",hip,knee,.095 if rear else .07,.043,fur),upper)
         attach(limb("Shin",knee,ankle,.043,.027,fur),lower)
+        attach(oval("Knee transition",knee,(.049,.055,.065),fur),lower)
+        attach(oval("Hock transition",ankle,(.034,.037,.046),fur),foot)
         attach(oval("Paw",(sign*.15,ankle[1]-.045,.06),(.057,.095,.06),saddle),foot)
 tail=pivot("Tail",(0,.50,.72))
 attach(limb("Tail base",(0,.50,.72),(0,.78,.56),.095,.105,fur),tail)
@@ -289,6 +293,8 @@ for sign,side in [(-1,"L"),(1,"R")]:
         foot=pivot(label+"Hock_"+side,ankle,lower)
         attach(limb("Upper woolly leg",hip,knee,.37,.25,wool),upper)
         attach(limb("Lower woolly leg",knee,ankle,.25,.21,wool_dark),lower)
+        attach(oval("Knee transition",knee,(.27,.28,.31),wool),lower)
+        attach(oval("Ankle transition",ankle,(.23,.25,.24),wool_dark),foot)
         attach(oval("Foot",(sign*.55,y-.04,.18),(.25,.31,.18),wool_dark),foot)
         for j in [-1,0,1]:attach(oval("Toenail",(sign*.55+j*.12,y-.29,.12),(.055,.04,.07),hoof),foot)
 trunk_points=[(0,-1.97,2.28),(0,-2.15,1.91),(0,-2.19,1.46),(0,-2.13,1.01),(0,-2.26,.66),(0,-2.49,.62)]
