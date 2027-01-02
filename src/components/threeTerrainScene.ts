@@ -420,6 +420,59 @@ export function createThreeTerrainScene(state: GameState) {
     }
   }
 
+  // MAP3D.02: fixed-size silhouettes represent real nodes, never stock counts.
+  const naturalNodes = new Map<string, THREE.Group>();
+  const bushGeo = new THREE.IcosahedronGeometry(.48, 1);
+  const bushMat = new THREE.MeshStandardMaterial({color:0x526b39,roughness:1});
+  const berryGeo = new THREE.SphereGeometry(.065,8,6);
+  const berryMat = new THREE.MeshStandardMaterial({color:0x9c3445,roughness:.72});
+  const stemGeo = new THREE.CylinderGeometry(.025,.04,.55,6);
+  const stemMat = new THREE.MeshStandardMaterial({color:0x697b42,roughness:1});
+  const leafGeo = new THREE.SphereGeometry(.17,8,5);
+  const leafMat = new THREE.MeshStandardMaterial({color:0x8a9b51,roughness:1});
+  const rippleGeo = new THREE.RingGeometry(.65,.71,32);
+  rippleGeo.rotateX(-Math.PI/2);
+  const rippleMat = new THREE.MeshBasicMaterial({color:0xadc9c4,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false});
+  const updateNaturalNodes = (next: GameState) => {
+    const seen = new Set<string>();
+    for (const entity of next.entities) {
+      if (!['berries','seedling','fishery'].includes(entity.kind) || entity.amount <= 0 || !isWorldPointRevealed(next,entity.x,entity.y)) continue;
+      seen.add(entity.id);
+      let root = naturalNodes.get(entity.id);
+      if (!root) {
+        root = new THREE.Group();
+        if (entity.kind === 'berries') {
+          for(let i=0;i<7;i++){
+            const angle=i*2.39996;
+            const leaf=new THREE.Mesh(bushGeo,bushMat);
+            leaf.position.set(Math.cos(angle)*.38,.38+hash(i,241)*.23,Math.sin(angle)*.38);
+            leaf.scale.set(1,.75,1); leaf.castShadow=true; root.add(leaf);
+            for(let j=0;j<3;j++){
+              const fruit=new THREE.Mesh(berryGeo,berryMat);
+              fruit.position.copy(leaf.position).add(new THREE.Vector3(Math.cos(angle+j)*.36,.19,Math.sin(angle+j)*.36));
+              root.add(fruit);
+            }
+          }
+        } else if (entity.kind === 'seedling') {
+          const stem=new THREE.Mesh(stemGeo,stemMat); stem.position.y=.275; root.add(stem);
+          for(let i=0;i<4;i++){
+            const leaf=new THREE.Mesh(leafGeo,leafMat);
+            leaf.position.set(i%2?.14:-.14,.18+i*.09,0);
+            leaf.scale.set(1,.25,.6); leaf.rotation.z=i%2?.4:-.4; root.add(leaf);
+          }
+        } else {
+          const ripple=new THREE.Mesh(rippleGeo,rippleMat); ripple.position.y=.08; root.add(ripple);
+        }
+        naturalNodes.set(entity.id,root); resourceMeshes.set(entity.id,root); scene.add(root);
+      }
+      root.visible=true;
+      root.position.set(entity.x,groundHeight(entity.x,entity.y),entity.y);
+    }
+    for(const [id,root] of naturalNodes) if(!seen.has(id)){
+      scene.remove(root); naturalNodes.delete(id); resourceMeshes.delete(id);
+    }
+  };
+  updateNaturalNodes(state);
   const shadowGeometry = new THREE.PlaneGeometry(2, 2);
   shadowGeometry.rotateX(-Math.PI / 2);
   const contactPixels = new Uint8Array(64 * 64 * 4);
@@ -1395,6 +1448,7 @@ export function createThreeTerrainScene(state: GameState) {
       updateEnvironment(next);
       updateFires(next);
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
+      updateNaturalNodes(next);
       for (const [id, mesh] of resourceMeshes) {
         const entity = entities.get(id);
         mesh.visible = !!entity && entity.amount > 0 && isWorldPointRevealed(next, entity.x, entity.y);
@@ -1567,6 +1621,9 @@ export function createThreeTerrainScene(state: GameState) {
       geometry.dispose();
       frontierBackground.material.dispose();
       frontierMaterials.forEach(material => material.dispose());
+      bushGeo.dispose(); bushMat.dispose(); berryGeo.dispose(); berryMat.dispose();
+      stemGeo.dispose(); stemMat.dispose(); leafGeo.dispose(); leafMat.dispose();
+      rippleGeo.dispose(); rippleMat.dispose();
       groundDetail.dispose();
       puddles.dispose();
       puddleGeometry.dispose();
