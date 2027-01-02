@@ -53,8 +53,6 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     controls.dampingFactor = 0.12;
     controls.minDistance = 12;
     controls.maxDistance = 260;
-    controls.minPolarAngle = Math.PI / 8;
-    controls.maxPolarAngle = Math.PI / 2.5;
     controls.enablePan = true;
     controls.screenSpacePanning = false;
     controls.panSpeed = 1;
@@ -122,6 +120,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     };
     let frame = 0;
     let previousFrame = performance.now();
+    let cameraFrame = previousFrame;
     const animate = () => {
       const now = performance.now();
       if (diagnostics) {
@@ -144,19 +143,22 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       }
       const changed = terrain.animateUnits((now - previousFrame) / 1000);
       previousFrame = now;
-      controls.update();
+      const dt = Math.min(.05, Math.max(0, (now - cameraFrame) / 1000));
+      cameraFrame = now;
+      controls.dampingFactor = 1 - Math.exp(-8 * dt);
+      const cameraChanged = controls.update();
       const size = getWorldSize(latest.current.state);
       const x = THREE.MathUtils.clamp(controls.target.x,0,size);
       const z = THREE.MathUtils.clamp(controls.target.z,0,size);
+      const clamped = x !== controls.target.x || z !== controls.target.z;
       terrain.camera.position.x += x-controls.target.x;
       terrain.camera.position.z += z-controls.target.z;
       controls.target.x=x; controls.target.z=z;
-      if (changed) drawScene();
+      if (changed || cameraChanged || clamped) drawScene();
       frame = window.requestAnimationFrame(animate);
     };
     const draw = drawScene;
     redraw.current = draw;
-    controls.addEventListener('change', draw);
     animate();
     const observer = new ResizeObserver(render);
     observer.observe(element);
@@ -175,7 +177,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       pointers.delete(event.pointerId);
       const start = down;
       down = null;
-      if (!start || start.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) return;
+      if (event.button !== 0 || !start || start.id !== event.pointerId || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7) return;
       const rect = renderer.domElement.getBoundingClientRect();
       const ray = new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(
@@ -201,7 +203,6 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       redraw.current = null;
       observer.disconnect();
       window.cancelAnimationFrame(frame);
-      controls.removeEventListener('change', draw);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', pointerDown);
       renderer.domElement.removeEventListener('pointerup', pointerUp);
