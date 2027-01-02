@@ -161,3 +161,74 @@ for obj in list(bpy.context.scene.objects):
 root.scale=(1.12,1.12,1.12)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-alpha.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"wolf-alpha.glb").resolve()),export_format="GLB")
+
+
+# FAUNA.04 — woolly mammoth, ground-contact feet and segmented trunk.
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+wool=material("Mammoth umber wool",(.22,.115,.055))
+wool_dark=material("Mammoth dark wool",(.12,.065,.035))
+wool_light=material("Mammoth warm wool",(.33,.18,.085))
+ivory=material("Weathered ivory",(.74,.65,.46))
+oval("Barrel torso",(0,.15,2.05),(.86,1.55,1.05),wool)
+oval("Shoulder hump",(0,-.65,2.55),(.79,.80,.93),wool_dark)
+oval("Rump",(0,1.02,1.94),(.74,.65,.83),wool)
+neck=pivot("Neck",(0,-.88,2.35))
+attach(oval("Neck",(0,-1.02,2.42),(.67,.65,.74),wool),neck)
+head=pivot("Head",(0,-1.32,2.50),neck)
+attach(oval("Domed skull",(0,-1.45,2.62),(.62,.68,.79),wool_dark),head)
+attach(oval("Face",(0,-1.83,2.23),(.49,.47,.48),wool_light),head)
+for sign,side in [(-1,"L"),(1,"R")]:
+    attach(oval("Ear_"+side,(sign*.59,-1.30,2.49),(.12,.31,.43),wool),head)
+    attach(oval("Eye_"+side,(sign*.51,-1.72,2.55),(.047,.053,.046),eye),head)
+    # Continuous curved tusk via tapered tube mesh.
+    points=[Vector((sign*x,y,z)) for x,y,z in [( .36,-1.96,2.02),(.48,-2.25,1.74),(.64,-2.63,1.62),(.79,-2.99,1.79),(.83,-3.18,2.12),(.79,-3.22,2.38)]]
+    verts=[];faces=[]
+    for i,p in enumerate(points):
+        tangent=(points[min(i+1,len(points)-1)]-points[max(i-1,0)]).normalized()
+        u=tangent.cross(Vector((1,0,0))).normalized();v=tangent.cross(u).normalized()
+        radius=.16*(1-i/(len(points)-.7))+.008
+        for j in range(12):
+            import math
+            a=j*math.tau/12
+            verts.append(p+radius*(math.cos(a)*u+math.sin(a)*v))
+        if i:
+            for j in range(12):faces.append(((i-1)*12+j,(i-1)*12+(j+1)%12,i*12+(j+1)%12,i*12+j))
+    faces.append(tuple(range(11,-1,-1)));faces.append(tuple((len(points)-1)*12+j for j in range(12)))
+    mesh=bpy.data.meshes.new("Curved tusk");mesh.from_pydata(verts,[],faces);mesh.update()
+    obj=bpy.data.objects.new("Tusk_"+side,mesh);bpy.context.collection.objects.link(obj);mesh.materials.append(ivory)
+    for p in mesh.polygons:p.use_smooth=True
+    attach(obj,head)
+    for rear,label in [(False,"Front"),(True,"Hind")]:
+        y=.95 if rear else -.75
+        hip=(sign*.53,y,1.88)
+        knee=(sign*.55,y+(.12 if rear else 0),.96)
+        ankle=(sign*.55,y,.27)
+        upper=pivot(label+"Hip_"+side,hip)
+        lower=pivot(label+"Knee_"+side,knee,upper)
+        foot=pivot(label+"Hock_"+side,ankle,lower)
+        attach(limb("Upper woolly leg",hip,knee,.37,.25,wool),upper)
+        attach(limb("Lower woolly leg",knee,ankle,.25,.21,wool_dark),lower)
+        attach(oval("Foot",(sign*.55,y-.04,.18),(.25,.31,.18),wool_dark),foot)
+        for j in [-1,0,1]:attach(oval("Toenail",(sign*.55+j*.12,y-.29,.12),(.055,.04,.07),hoof),foot)
+trunk_points=[(0,-1.97,2.28),(0,-2.15,1.91),(0,-2.19,1.46),(0,-2.13,1.01),(0,-2.26,.66),(0,-2.49,.62)]
+parent=head
+for i in range(len(trunk_points)-1):
+    a,b=trunk_points[i:i+2]
+    joint=pivot("Trunk_"+str(i),a,parent)
+    attach(limb("Trunk segment",a,b,.22-i*.026,.20-i*.026,wool_light),joint)
+    attach(oval("Trunk joint",b,(.20-i*.026,)*3,wool_light),joint)
+    parent=joint
+tail=pivot("Tail",(0,1.42,2.0))
+attach(limb("Tail",(0,1.42,2.0),(0,1.82,1.38),.09,.045,wool),tail)
+attach(oval("Tail tuft",(0,1.82,1.35),(.09,.09,.18),wool_dark),tail)
+# Layered tapered wool locks on the flank, shoulder and belly silhouette.
+for sign in [-1,1]:
+    for row in range(3):
+        for i in range(9):
+            y=-.93+i*.27
+            x=sign*(.67+.07*(row==0))
+            z=2.22-row*.29
+            limb("Wool lock",(x,y,z),(x*1.06,y+.06,z-.42),.14,.015,wool_dark if (i+row)%3==0 else wool)
+bpy.ops.wm.save_as_mainfile(filepath=str((out/"mammoth-prototype.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out/"mammoth-prototype.glb").resolve()),export_format="GLB")
