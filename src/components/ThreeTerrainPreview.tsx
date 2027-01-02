@@ -25,8 +25,6 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
   const [following,setFollowing] = useState(false);
   const selectedUnitId = selectedTarget?.type === 'unit' ? selectedTarget.id : null;
   useEffect(()=>{followId.current=null;setFollowing(false);},[selectedUnitId]);
-  const recenter = useRef<(() => void) | null>(null);
-  const compass = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     liveScene.current?.updateUnits(state);
@@ -75,11 +73,20 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     controls.maxPolarAngle = THREE.MathUtils.degToRad(55);
     controls.update();
     let homeFocus: THREE.Vector3 | null = null;
-    recenter.current = () => {
+    let zoomGoal: number | null = null;
+    cameraHome.current=()=>{
+      followId.current=null;setFollowing(false);
       const home=latest.current.state.home;
       homeFocus=new THREE.Vector3(home.x,0,home.y);
+      zoomGoal=48;
     };
-    const stopFocus=()=>{homeFocus=null;};
+    cameraNorth.current=()=>{
+      const offset=terrain.camera.position.clone().sub(controls.target);
+      terrain.camera.position.copy(controls.target).add(new THREE.Vector3(0,offset.y,Math.hypot(offset.x,offset.z)));
+      controls.update();redraw.current?.();
+    };
+    cameraZoom.current=(distance)=>{zoomGoal=THREE.MathUtils.clamp(distance,controls.minDistance,controls.maxDistance);};
+    const stopFocus=()=>{homeFocus=null;zoomGoal=null;};
     controls.addEventListener('start',stopFocus);
 
     // Opt-in until the extra render targets are validated on mobile.
@@ -201,7 +208,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       terrain.camera.position.x += x-controls.target.x;
       terrain.camera.position.z += z-controls.target.z;
       controls.target.x=x; controls.target.z=z;
-      if (changed || cameraChanged || clamped || focusing) drawScene();
+      if (changed || cameraChanged || clamped || focusing || followChanged || zoomChanged) drawScene();
       frame = window.requestAnimationFrame(animate);
     };
     const draw = drawScene;
@@ -221,8 +228,9 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       down = pointers.size === 1 ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
     };
     const pointerMove = (event:PointerEvent) => {
-      if(followId.current && down && Math.hypot(event.clientX-down.x,event.clientY-down.y)>7){
-        followId.current=null;setFollowing(false);
+      if(down && Math.hypot(event.clientX-down.x,event.clientY-down.y)>7){
+        down=null;
+        if(followId.current){followId.current=null;setFollowing(false);}
       }
     };
     const pointerUp = (event: PointerEvent) => {
@@ -255,10 +263,8 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       liveScene.current = null;
       redraw.current = null;
       cameraHome.current = null; cameraNorth.current = null; cameraZoom.current=null;
-      controls.removeEventListener('start',cancelZoom);
       observer.disconnect();
       window.cancelAnimationFrame(frame);
-      recenter.current=null;
       controls.removeEventListener('start',stopFocus);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', pointerDown);
@@ -284,11 +290,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
         aria-label="Anteprima tecnica tridimensionale della valle"
         style={{ width: '100%', height: '100%' }}
       />
-      {!unavailable && <div style={{position:'absolute',right:12,bottom:16,display:'flex',gap:8,alignItems:'center',zIndex:4}}>
-        <span aria-label="Bussola: nord" style={{width:44,height:44,borderRadius:'50%',background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',display:'grid',placeItems:'center'}}><span ref={compass} style={{display:'block',fontWeight:700}}>↑ N</span></span>
-        <button type="button" onClick={()=>recenter.current?.()} aria-label="Torna al villaggio" style={{minHeight:44,padding:'0 12px',borderRadius:8,background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',fontWeight:600}}>⌂ Villaggio</button>
-      </div>}
-      {!unavailable && <div style={{position:'absolute',left:12,bottom:12,display:'flex',gap:4,zIndex:4,background:'#24372d',border:'1px solid #b6aa90',borderRadius:10,padding:3}}>
+      {!unavailable && <div style={{position:'absolute',left:12,bottom:66,display:'flex',gap:4,zIndex:4,background:'#24372d',border:'1px solid #b6aa90',borderRadius:10,padding:3}}>
         {([{label:'Vicino',distance:9},{label:'Villaggio',distance:48},{label:'Territorio',distance:210}]).map(p=><button key={p.label} type="button" onClick={()=>cameraZoom.current?.(p.distance)} style={{minHeight:40,padding:'0 9px',border:0,borderRadius:6,background:'transparent',color:'#eee7d8',fontSize:12}}>{p.label}</button>)}
       </div>}
       {!unavailable && <div style={{position:'absolute',right:12,bottom:12,display:'flex',gap:8,zIndex:4}}>
