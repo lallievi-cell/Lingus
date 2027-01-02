@@ -17,6 +17,9 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
   const initialState = useRef(state);
   const liveScene = useRef<ReturnType<typeof createThreeTerrainScene> | null>(null);
   const redraw = useRef<(() => void) | null>(null);
+  const cameraHome = useRef<(() => void) | null>(null);
+  const cameraNorth = useRef<(() => void) | null>(null);
+  const compass = useRef<HTMLSpanElement>(null);
   const recenter = useRef<(() => void) | null>(null);
   const compass = useRef<HTMLSpanElement>(null);
 
@@ -218,6 +221,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       mounted = false;
       liveScene.current = null;
       redraw.current = null;
+      cameraHome.current = null; cameraNorth.current = null;
       observer.disconnect();
       window.cancelAnimationFrame(frame);
       recenter.current=null;
@@ -248,6 +252,14 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       {!unavailable && <div style={{position:'absolute',right:12,bottom:16,display:'flex',gap:8,alignItems:'center',zIndex:4}}>
         <span aria-label="Bussola: nord" style={{width:44,height:44,borderRadius:'50%',background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',display:'grid',placeItems:'center'}}><span ref={compass} style={{display:'block',fontWeight:700}}>↑ N</span></span>
         <button type="button" onClick={()=>recenter.current?.()} aria-label="Torna al villaggio" style={{minHeight:44,padding:'0 12px',borderRadius:8,background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',fontWeight:600}}>⌂ Villaggio</button>
+      </div>}
+      {!unavailable && <div style={{position:'absolute',right:12,bottom:12,display:'flex',gap:8,zIndex:4}}>
+        <button type="button" aria-label="Orienta la mappa a nord" title="Orienta a nord" onClick={()=>cameraNorth.current?.()} style={{width:46,height:46,border:'1px solid #b6aa90',borderRadius:12,background:'#24372d',color:'#eee7d8',display:'grid',placeItems:'center',boxShadow:'0 2px 8px #0005'}}>
+          <span ref={compass} aria-hidden="true" style={{display:'block',fontSize:20,lineHeight:1}}>▲<span style={{display:'block',fontSize:10}}>N</span></span>
+        </button>
+        <button type="button" aria-label="Torna al villaggio" title="Torna al villaggio" onClick={()=>cameraHome.current?.()} style={{width:46,height:46,border:'1px solid #b6aa90',borderRadius:12,background:'#24372d',color:'#eee7d8',display:'grid',placeItems:'center',boxShadow:'0 2px 8px #0005'}}>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 11 12 3l9 8M6 10v11h12V10M10 21v-7h4v7"/></svg>
+        </button>
       </div>}
       {unavailable && <p role="status">Anteprima 3D non disponibile su questo dispositivo.</p>}
     </div>
