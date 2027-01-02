@@ -522,6 +522,39 @@ export function createThreeTerrainScene(state: GameState) {
     }
   };
   updateNaturalNodes(state);
+  // MAP3D.03a: ground loads are fixed silhouettes, not inventory counters.
+  const groundLoads = new Map<string, THREE.Group>();
+  const loadGeo = new THREE.DodecahedronGeometry(.23,0);
+  const loadWoodGeo = new THREE.CylinderGeometry(.065,.085,.72,7);
+  loadWoodGeo.rotateZ(Math.PI/2);
+  const loadMaterials = new Map<string, THREE.MeshStandardMaterial>();
+  const loadColors: Record<string,number> = {wood:0x795537,stone:0x8c8b80,ore:0x88705a,food:0x8a493b,meat:0x98594b,cooked:0x79513a,fish:0x81969a,cookedFish:0x9b7955,pelt:0x9b805e,seed:0xb8a16b,ingot:0x777b80,tool:0x77736a,spear:0x826142,pottery:0xa66e4d,metalArms:0x777e83,coin:0xb49a55};
+  const updateGroundLoads = (next: GameState) => {
+    const seen = new Set<string>();
+    for(const e of next.entities){
+      if(e.kind!=='ground'||e.amount<=0||!isWorldPointRevealed(next,e.x,e.y))continue;
+      seen.add(e.id);
+      const kind=e.resource??'unknown';
+      let root=groundLoads.get(e.id);
+      if(root && root.userData.kind!==kind){scene.remove(root);groundLoads.delete(e.id);root=undefined;}
+      if(!root){
+        root=new THREE.Group();root.userData.kind=kind;
+        let mat=loadMaterials.get(kind);
+        if(!mat){mat=new THREE.MeshStandardMaterial({color:loadColors[kind]??0x8e8068,roughness:.9});loadMaterials.set(kind,mat);}
+        for(let i=0;i<3;i++){
+          const m=new THREE.Mesh(kind==='wood'?loadWoodGeo:loadGeo,mat);
+          m.position.set((i-1)*.19,.11+(i===1?.08:0),i===1?.12:-.08);
+          m.rotation.y=i*.65;
+          if(kind!=='wood')m.scale.set(1.15,.55,.85);
+          m.castShadow=true;root.add(m);
+        }
+        scene.add(root);groundLoads.set(e.id,root);resourceMeshes.set(e.id,root);
+      }
+      root.position.set(e.x,groundHeight(e.x,e.y),e.y);
+    }
+    for(const [id,root] of groundLoads)if(!seen.has(id)){scene.remove(root);groundLoads.delete(id);resourceMeshes.delete(id);}
+  };
+  updateGroundLoads(state);
   const shadowGeometry = new THREE.PlaneGeometry(2, 2);
   shadowGeometry.rotateX(-Math.PI / 2);
   const contactPixels = new Uint8Array(64 * 64 * 4);
@@ -1511,6 +1544,7 @@ export function createThreeTerrainScene(state: GameState) {
       updateFires(next);
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
       updateNaturalNodes(next);
+      updateGroundLoads(next);
       updateOreDetails(next);
       for (const [id, mesh] of resourceMeshes) {
         const entity = entities.get(id);
@@ -1685,6 +1719,7 @@ export function createThreeTerrainScene(state: GameState) {
       frontierBackground.material.dispose();
       frontierMaterials.forEach(material => material.dispose());
       oreGeo.dispose(); oreMat.dispose();
+      loadGeo.dispose(); loadWoodGeo.dispose(); loadMaterials.forEach(m=>m.dispose());
       bushGeo.dispose(); bushMat.dispose(); berryGeo.dispose(); berryMat.dispose();
       stemGeo.dispose(); stemMat.dispose(); leafGeo.dispose(); leafMat.dispose();
       rippleGeo.dispose(); rippleMat.dispose();
