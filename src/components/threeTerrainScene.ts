@@ -1539,6 +1539,7 @@ export function createThreeTerrainScene(state: GameState) {
   return {
     scene,
     camera,
+    groundHeight,
     assetsReady: Promise.all([treesReady, peopleReady]),
     pick(ray: THREE.Raycaster, next: GameState): Target | null {
       const candidates = people.filter(({ anchor }) => anchor.visible);

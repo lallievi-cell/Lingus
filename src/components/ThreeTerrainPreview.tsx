@@ -208,7 +208,18 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       terrain.camera.position.x += x-controls.target.x;
       terrain.camera.position.z += z-controls.target.z;
       controls.target.x=x; controls.target.z=z;
-      if (changed || cameraChanged || clamped || focusing || followChanged || zoomChanged) drawScene();
+      // Keep both focus and eye above the actual relief, even at close zoom.
+      const targetFloor=terrain.groundHeight(x,z);
+      const targetLift=targetFloor-controls.target.y;
+      const verticalStep=targetLift*(1-Math.exp(-10*dt));
+      controls.target.y+=verticalStep;
+      terrain.camera.position.y+=verticalStep;
+      const eyeFloor=terrain.groundHeight(terrain.camera.position.x,terrain.camera.position.z)+2.2;
+      const eyeLift=Math.max(0,eyeFloor-terrain.camera.position.y);
+      terrain.camera.position.y+=eyeLift;
+      terrain.camera.lookAt(controls.target);
+
+      if (changed || cameraChanged || clamped || focusing || followChanged || zoomChanged || Math.abs(verticalStep)>.001 || eyeLift>0) drawScene();
       frame = window.requestAnimationFrame(animate);
     };
     const draw = drawScene;
