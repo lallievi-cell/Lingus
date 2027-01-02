@@ -96,6 +96,25 @@ export default function CharacterStudio() {
           }
         }
       }
+      if (model && selected === 5) {
+        const walking = actionRef.current === 'walk';
+        const working = actionRef.current === 'work';
+        const pose = (name: string, x: number, y: number, z: number) => {
+          const bone = model?.getObjectByName(name);
+          const rest = restRotations.get(name);
+          if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
+        };
+        const phase = t * 9;
+        pose('Pelvis', walking ? 0.035 * Math.cos(phase * 2) : 0, walking ? 0.065 * Math.sin(phase) : 0, walking ? 0.045 * Math.cos(phase) : 0);
+        pose('Spine', working ? 0.14 + Math.sin(t*5)*0.045 : 0.012*Math.sin(t*2), 0, walking ? -0.035*Math.cos(phase) : 0);
+        pose('Chest', 0.018*Math.sin(t*2), walking ? -0.085*Math.sin(phase) : 0, 0);
+        pose('Head', working ? 0.09 : 0, 0.025*Math.sin(t*0.8), 0);
+        for (const [side, sign] of [['L',1],['R',-1]] as const) {
+          const swing = Math.sin(phase)*sign;
+          pose('Foot_'+side, walking ? -0.13*swing : 0,0,0);
+          pose('Hand_'+side, working ? 0.08*Math.sin(t*5+sign) : 0,0,0);
+        }
+      }
       controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
