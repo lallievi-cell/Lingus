@@ -1,0 +1,98 @@
+"""Generate the first editable fauna asset. Blender Z-up, deer faces -Y."""
+from pathlib import Path
+import bpy
+from mathutils import Vector
+
+out = Path("public/art/3d")
+out.mkdir(parents=True, exist_ok=True)
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+
+def material(name, rgb):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*rgb, 1)
+    m.use_nodes = True
+    p = m.node_tree.nodes.get("Principled BSDF")
+    p.inputs["Base Color"].default_value = (*rgb, 1)
+    p.inputs["Roughness"].default_value = .91
+    return m
+
+coat = material("Russet coat", (.34,.18,.085))
+dark = material("Dorsal coat", (.23,.115,.052))
+cream = material("Pale throat and rump", (.64,.48,.29))
+hoof = material("Hooves and nose", (.065,.045,.033))
+horn = material("Antler bone", (.49,.38,.24))
+eye = material("Eyes", (.018,.012,.008))
+
+def oval(name, loc, scale, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=loc)
+    o=bpy.context.object
+    o.name=name
+    o.scale=scale
+    o.data.materials.append(mat)
+    for p in o.data.polygons:p.use_smooth=True
+    return o
+
+def limb(name,a,b,r1,r2,mat):
+    a,b=Vector(a),Vector(b)
+    d=b-a
+    bpy.ops.mesh.primitive_cone_add(vertices=12,radius1=r1,radius2=r2,depth=d.length,location=(a+b)/2)
+    o=bpy.context.object
+    o.name=name
+    o.rotation_mode="QUATERNION"
+    o.rotation_quaternion=d.to_track_quat("Z","Y")
+    o.data.materials.append(mat)
+    for p in o.data.polygons:p.use_smooth=True
+    return o
+
+def pivot(name,loc,parent=None):
+    o=bpy.data.objects.new(name,None)
+    bpy.context.collection.objects.link(o)
+    o.location=loc
+    if parent: attach(o,parent)
+    return o
+
+def attach(o,parent):
+    bpy.context.view_layer.update()
+    world=o.matrix_world.copy()
+    o.parent=parent
+    o.matrix_world=world
+
+body=oval("Torso",(0,.03,1.13),(.29,.65,.33),coat)
+oval("Chest",(0,-.38,1.13),(.27,.32,.35),coat)
+oval("Haunches",(0,.43,1.15),(.29,.30,.33),coat)
+oval("Dorsal coat",(0,.04,1.34),(.23,.55,.14),dark)
+oval("Rump patch",(0,.64,1.13),(.19,.10,.20),cream)
+tail=oval("Tail",(0,.72,1.23),(.07,.17,.08),dark)
+neck=pivot("Neck",(0,-.43,1.24))
+attach(limb("Neck coat",(0,-.39,1.18),(0,-.72,1.67),.23,.115,coat),neck)
+attach(oval("Throat",(0,-.57,1.37),(.15,.17,.26),cream),neck)
+head=pivot("Head",(0,-.72,1.67),neck)
+for name,loc,scale,mat in [
+    ("Skull",(0,-.76,1.72),(.15,.24,.17),coat),
+    ("Muzzle",(0,-.98,1.63),(.105,.19,.10),cream),
+    ("Nose",(0,-1.13,1.64),(.085,.055,.06),hoof)]:
+    attach(oval(name,loc,scale,mat),head)
+for sign,side in [(-1,"L"),(1,"R")]:
+    attach(oval("Eye_"+side,(sign*.139,-.83,1.75),(.025,.035,.025),eye),head)
+    ear=oval("Ear_"+side,(sign*.20,-.68,1.87),(.075,.045,.17),coat)
+    ear.rotation_euler.y=sign*.65
+    attach(ear,head)
+    a=(sign*.09,-.66,1.82);b=(sign*.16,-.56,2.08);c=(sign*.24,-.40,2.30)
+    for j,(start,end,r1,r2) in enumerate([(a,b,.034,.025),(b,c,.025,.009),(b,(sign*.20,-.78,2.20),.021,.007),(c,(sign*.30,-.32,2.40),.012,.004)]):
+        attach(limb("Antler_"+side+str(j),start,end,r1,r2,horn),head)
+    for rear,label in [(False,"Front"),(True,"Hind")]:
+        y=.43 if rear else -.40
+        hip=(sign*.19,y,1.13)
+        knee=(sign*.19,y+(-.15 if rear else .035),.65)
+        ankle=(sign*.19,y+(.07 if rear else .015),.20)
+        upper=pivot(label+"Hip_"+side,hip)
+        lower=pivot(label+"Knee_"+side,knee,upper)
+        foot=pivot(label+"Hock_"+side,ankle,lower)
+        attach(limb("Upper leg",hip,knee,.115 if rear else .085,.047,coat),upper)
+        attach(limb("Shin",knee,ankle,.047,.026,dark),lower)
+        attach(limb("Pastern",ankle,(sign*.19,ankle[1]-.045,.08),.026,.035,dark),foot)
+        attach(oval("Hoof",(sign*.19,ankle[1]-.065,.065),(.047,.083,.065),hoof),foot)
+
+bpy.ops.wm.save_as_mainfile(filepath=str((out/"deer-prototype.blend").resolve()))
+bpy.ops.export_scene.gltf(filepath=str((out/"deer-prototype.glb").resolve()),export_format="GLB")
