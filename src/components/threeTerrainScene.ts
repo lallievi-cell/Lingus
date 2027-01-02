@@ -422,6 +422,31 @@ export function createThreeTerrainScene(state: GameState) {
 
   // MAP3D.02: fixed-size silhouettes represent real nodes, never stock counts.
   const naturalNodes = new Map<string, THREE.Group>();
+  const oreGeo = new THREE.DodecahedronGeometry(.23,0);
+  const oreMat = new THREE.MeshStandardMaterial({color:0x8b7762,metalness:.35,roughness:.72});
+  const oreDetails = new Map<string, THREE.Group>();
+  const updateOreDetails = (next: GameState) => {
+    const seen = new Set<string>();
+    for(const e of next.entities){
+      if(e.kind !== 'ore' || e.amount <= 0 || !isWorldPointRevealed(next,e.x,e.y)) continue;
+      seen.add(e.id);
+      let root=oreDetails.get(e.id);
+      if(!root){
+        root=new THREE.Group();
+        for(let i=0;i<5;i++){
+          const m=new THREE.Mesh(oreGeo,oreMat);
+          const angle=i*2.39996;
+          m.position.set(Math.cos(angle)*.63,.42+hash(i,982)*.22,Math.sin(angle)*.63);
+          m.rotation.set(angle,.4,angle*.3); m.scale.set(1.4,.65,.85); root.add(m);
+        }
+        scene.add(root); oreDetails.set(e.id,root);
+      }
+      root.position.set(e.x,groundHeight(e.x,e.y),e.y);
+    }
+    for(const [id,root] of oreDetails) if(!seen.has(id)){scene.remove(root);oreDetails.delete(id);}
+  };
+  updateOreDetails(state);
+
   const bushGeo = new THREE.IcosahedronGeometry(.48, 1);
   const bushMat = new THREE.MeshStandardMaterial({color:0x526b39,roughness:1});
   const berryGeo = new THREE.SphereGeometry(.065,8,6);
@@ -1449,6 +1474,7 @@ export function createThreeTerrainScene(state: GameState) {
       updateFires(next);
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
       updateNaturalNodes(next);
+      updateOreDetails(next);
       for (const [id, mesh] of resourceMeshes) {
         const entity = entities.get(id);
         mesh.visible = !!entity && entity.amount > 0 && isWorldPointRevealed(next, entity.x, entity.y);
@@ -1621,6 +1647,7 @@ export function createThreeTerrainScene(state: GameState) {
       geometry.dispose();
       frontierBackground.material.dispose();
       frontierMaterials.forEach(material => material.dispose());
+      oreGeo.dispose(); oreMat.dispose();
       bushGeo.dispose(); bushMat.dispose(); berryGeo.dispose(); berryMat.dispose();
       stemGeo.dispose(); stemMat.dispose(); leafGeo.dispose(); leafMat.dispose();
       rippleGeo.dispose(); rippleMat.dispose();
