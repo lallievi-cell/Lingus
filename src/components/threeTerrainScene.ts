@@ -589,10 +589,12 @@ export function createThreeTerrainScene(state: GameState) {
   const depotWood = new THREE.MeshStandardMaterial({color:0x77563b,roughness:1});
   const depotFloor = new THREE.MeshStandardMaterial({color:0x9a8058,roughness:1});
   const depotRoof = new THREE.MeshStandardMaterial({color:0x998052,roughness:1});
+  const storageThatch = new THREE.MeshStandardMaterial({color:0xb39a61,roughness:1});
+  const storageWall = new THREE.MeshStandardMaterial({color:0x9b805b,roughness:1});
   const updateDepots = (next: GameState) => {
     const seen=new Set<string>();
     for(const b of next.buildings){
-      if(b.kind!=='depot'||b.hp<=0||b.completed===false||!isWorldPointRevealed(next,b.x,b.y))continue;
+      if((b.kind!=='depot'&&b.kind!=='storage')||b.hp<=0||b.completed===false||!isWorldPointRevealed(next,b.x,b.y))continue;
       seen.add(b.id);
       let root=depotMeshes.get(b.id);
       if(!root){
@@ -600,6 +602,23 @@ export function createThreeTerrainScene(state: GameState) {
         const beam=(x:number,y:number,z:number,sx:number,sy:number,sz:number,mat:THREE.Material=depotWood)=>{
           const m=new THREE.Mesh(depotBoardGeo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;root!.add(m);return m;
         };
+        if(b.kind==='storage'){
+          for(const x of [-1.15,1.15])for(const z of [-.85,.85]){
+            const post=new THREE.Mesh(depotPostGeo,depotWood);post.scale.y=2.1;post.position.set(x,1.05,z);post.castShadow=true;root.add(post);
+          }
+          for(let i=0;i<6;i++)beam(-1+i*.4,.43,0,.37,.14,1.95,depotFloor);
+          for(let i=0;i<9;i++){
+            beam(0,.58+i*.16,-.86,2.3,.13,.10,storageWall);
+            for(const x of [-1.15,1.15])beam(x,.58+i*.16,0,.10,.13,1.75,storageWall);
+          }
+          for(const side of [-1,1]){
+            const roof=beam(0,2.42,side*.57,2.95,.18,1.43,storageThatch);roof.rotation.x=side*.52;
+            for(let i=0;i<12;i++){
+              const reed=beam(-1.36+i*.24,2.52,side*.57,.07,.07,1.48,depotRoof);reed.rotation.x=side*.52;
+            }
+          }
+          for(let i=0;i<3;i++)beam(0,.12+i*.12,1.36-i*.19,.95,.12,.30,depotFloor);
+        }else{
         for(const x of [-1.65,1.65])for(const z of [-1.15,1.15]){
           const post=new THREE.Mesh(depotPostGeo,depotWood);post.scale.y=2.3;post.position.set(x,1.15,z);post.castShadow=true;root.add(post);
         }
@@ -611,6 +630,7 @@ export function createThreeTerrainScene(state: GameState) {
           roof.rotation.x=side*.40;
         }
         for(let i=0;i<4;i++)beam(0,.45+i*.32,-1.15,3.3,.15,.12);
+        }
         scene.add(root);depotMeshes.set(b.id,root);
       }
       root.position.set(b.x,groundHeight(b.x,b.y),b.y);
@@ -1797,7 +1817,7 @@ export function createThreeTerrainScene(state: GameState) {
       frontierMaterials.forEach(material => material.dispose());
       oreGeo.dispose(); oreMat.dispose();
       Object.values(loadShapes).forEach(g=>g.dispose()); loadGeo.dispose(); loadWoodGeo.dispose(); loadMaterials.forEach(m=>m.dispose());
-      depotPostGeo.dispose(); depotBoardGeo.dispose(); depotWood.dispose(); depotFloor.dispose(); depotRoof.dispose();
+      depotPostGeo.dispose(); depotBoardGeo.dispose(); depotWood.dispose(); depotFloor.dispose(); depotRoof.dispose(); storageThatch.dispose(); storageWall.dispose();
       bushGeo.dispose(); bushMat.dispose(); berryGeo.dispose(); berryMat.dispose();
       stemGeo.dispose(); stemMat.dispose(); leafGeo.dispose(); leafMat.dispose();
       rippleGeo.dispose(); rippleMat.dispose();
