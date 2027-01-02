@@ -105,13 +105,20 @@ export default function CharacterStudio() {
           if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
         };
         const phase = t * 9;
+        model.position.y = walking ? 0.018 * (1 - Math.cos(phase * 2)) : 0;
         pose('Pelvis', walking ? 0.035 * Math.cos(phase * 2) : 0, walking ? 0.065 * Math.sin(phase) : 0, walking ? 0.045 * Math.cos(phase) : 0);
         pose('Spine', working ? 0.14 + Math.sin(t*5)*0.045 : 0.012*Math.sin(t*2), 0, walking ? -0.035*Math.cos(phase) : 0);
         pose('Chest', 0.018*Math.sin(t*2), walking ? -0.085*Math.sin(phase) : 0, 0);
         pose('Head', working ? 0.09 : 0, 0.025*Math.sin(t*0.8), 0);
         for (const [side, sign] of [['L',1],['R',-1]] as const) {
           const swing = Math.sin(phase)*sign;
-          pose('Foot_'+side, walking ? -0.13*swing : 0,0,0);
+          const cycle = ((phase / (Math.PI * 2) + (side === 'L' ? 0 : 0.5)) % 1 + 1) % 1;
+          const swingPhase = Math.max(0, (cycle - 0.60) / 0.40);
+          const lift = cycle > 0.60 ? Math.sin(Math.PI * swingPhase) : 0;
+          const hip = cycle < 0.60 ? THREE.MathUtils.lerp(-0.30, 0.30, cycle / 0.60) : THREE.MathUtils.lerp(0.30, -0.30, swingPhase);
+          pose('Hip_'+side, walking ? hip : 0,0,0);
+          pose('Knee_'+side, walking ? 0.10 + lift * 0.65 : 0,0,0);
+          pose('Foot_'+side, walking ? -0.13*swing - lift * 0.16 : 0,0,0);
           pose('Hand_'+side, working ? 0.08*Math.sin(t*5+sign) : 0,0,0);
         }
       }
