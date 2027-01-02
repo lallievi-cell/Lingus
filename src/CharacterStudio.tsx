@@ -49,6 +49,12 @@ export default function CharacterStudio() {
     let disposed = false;
     let model: THREE.Group | null = null;
     let skeletonHelper: THREE.SkeletonHelper | null = null;
+    const axe = new THREE.Group();
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(.014,.019,.46,8), new THREE.MeshStandardMaterial({color:0x785331}));
+    shaft.position.y = .18; axe.add(shaft);
+    const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(.075,0), new THREE.MeshStandardMaterial({color:0x777b75,roughness:1}));
+    stone.scale.set(1.5,.7,.45); stone.position.set(.045,.39,0); axe.add(stone);
+    axe.visible = false; scene.add(axe);
     const restRotations = new Map<string, THREE.Quaternion>();
     const release = (root: THREE.Object3D) => root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
@@ -96,6 +102,7 @@ export default function CharacterStudio() {
           }
         }
       }
+      axe.visible = false;
       if (model && selected === 5) {
         const walking = actionRef.current === 'walk';
         const working = actionRef.current === 'work';
@@ -104,7 +111,8 @@ export default function CharacterStudio() {
           const rest = restRotations.get(name);
           if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
         };
-        const idle = !walking && !working;
+        const chopping = actionRef.current === 'chop';
+        const idle = !walking && !working && !chopping;
         const breath = Math.sin(t * 2.1);
         const glance = Math.sin(t * 0.47) * 0.12;
         const shift = Math.sin(t * 0.73);
@@ -135,6 +143,23 @@ export default function CharacterStudio() {
           }
         }
       }
+      if (model && selected === 5 && actionRef.current === 'chop') {
+        const cycle = (t % 1.65) / 1.65;
+        const strike = cycle < .58 ? THREE.MathUtils.smoothstep(cycle,0,.58) : 1-THREE.MathUtils.smoothstep(cycle,.58,.82);
+        const set = (name:string,x:number,y:number,z:number) => {
+          const bone = model?.getObjectByName(name), rest = restRotations.get(name);
+          if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
+        };
+        set('Shoulder_R',-0.45-1.55*strike,0,.18);
+        set('Elbow_R',.35+.65*strike,0,0);
+        set('Shoulder_L',-.35-.4*strike,0,-.18);
+        set('Spine',.22*(1-strike),.12*strike,0);
+        set('Knee_L',.15*(1-strike),0,0);
+        set('Knee_R',.15*(1-strike),0,0);
+        model.updateMatrixWorld(true);
+        const hand = model.getObjectByName('Hand_R');
+        if (hand) { hand.getWorldPosition(axe.position); hand.getWorldQuaternion(axe.quaternion); axe.visible = true; }
+      }
       controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
@@ -144,7 +169,7 @@ export default function CharacterStudio() {
     <header style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
       <strong>LINGUS · Character Studio</strong>
       <select aria-label="Personaggio" value={selected} onChange={e=>setSelected(Number(e.target.value))}>{models.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>
-      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option></select>
+      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option></select>
       <span>{status || triangles.toLocaleString() + ' triangoli'}</span>
     </header>
     <div ref={host} style={{flex:1,minHeight:0,overflow:'hidden',touchAction:'none'}}/>
