@@ -7,6 +7,8 @@ const animals=[['Cervo','deer-prototype.glb'],['Lupo','wolf-prototype.glb'],['Lu
 export default function AnimalStudio(){
   const host=useRef<HTMLDivElement>(null);
   const [selected,setSelected]=useState(0);
+  const [variant,setVariant]=useState(0);
+  const variants=[{name:'Standard',scale:1,width:1,tint:0xffffff},{name:'Snello',scale:.93,width:.91,tint:0xc9c4b8},{name:'Robusto',scale:1.07,width:1.10,tint:0xe1c5a2}];
   const [status,setStatus]=useState('Caricamento…');
   const [stats,setStats]=useState('');
   useEffect(()=>{
@@ -32,9 +34,16 @@ export default function AnimalStudio(){
     let disposed=false,frame=0;let model:THREE.Group|null=null;
     const release=(root:THREE.Object3D)=>root.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});
     setStatus('Caricamento…');setStats('');
-    new GLTFLoader().loadAsync(new URL('art/3d/'+animals[selected][1]+'?v=b692790',document.baseURI).href).then(g=>{
+    new GLTFLoader().loadAsync(new URL('art/3d/'+animals[selected][1]+'?v=f65b131',document.baseURI).href).then(g=>{
       if(disposed){release(g.scene);return;}
       model=g.scene;scene.add(model);
+      const v=variants[variant];
+      model.scale.set(v.scale*v.width,v.scale,v.scale);
+      model.traverse(o=>{if(o instanceof THREE.Mesh){
+        for(const m of Array.isArray(o.material)?o.material:[o.material]){
+          if(m instanceof THREE.MeshStandardMaterial && /coat|wool|ruff|saddle|underside/i.test(m.name))m.color.multiply(new THREE.Color(v.tint));
+        }
+      }});
       const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
       model.position.set(-center.x,-bounds.min.y,-center.z);
       let triangles=0;model.traverse(o=>{if(o instanceof THREE.Mesh){o.castShadow=true;o.receiveShadow=true;triangles+=(o.geometry.index?.count??o.geometry.attributes.position.count)/3;}});
@@ -47,10 +56,11 @@ export default function AnimalStudio(){
     const observer=new ResizeObserver(resize);observer.observe(el);resize();
     const animate=()=>{controls.update();renderer.render(scene,camera);frame=requestAnimationFrame(animate);};animate();
     return()=>{disposed=true;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();if(model)release(model);release(floor);key.shadow.dispose();renderer.dispose();renderer.domElement.remove();};
-  },[selected]);
+  },[selected,variant]);
   return <main style={{height:'100dvh',display:'flex',flexDirection:'column',background:'#1c3028',color:'#eee7d8',padding:12,gap:8,boxSizing:'border-box'}}>
     <header><strong>LINGUS · Animal Studio</strong><div style={{fontSize:12,opacity:.8}}>Prototipi anatomici · trascina per ruotare, pinch per zoom</div></header>
     <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{animals.map(([name],i)=><button key={name} aria-pressed={selected===i} onClick={()=>setSelected(i)} style={{padding:'10px 14px',background:selected===i?'#b89a61':'#34483c',color:selected===i?'#1c3028':'#eee7d8',border:'1px solid #a79b7e',borderRadius:8}}>{name}</button>)}</div>
+    <div style={{display:'flex',gap:6,flexWrap:'wrap'}}>{variants.map((v,i)=><button key={v.name} aria-pressed={variant===i} onClick={()=>setVariant(i)} style={{padding:'8px 12px',background:variant===i?'#b89a61':'#34483c',color:variant===i?'#1c3028':'#eee7d8',border:'1px solid #a79b7e',borderRadius:8}}>{v.name}</button>)}</div>
     <div ref={host} style={{flex:1,minHeight:0,overflow:'hidden',borderRadius:10}}/>
     <footer role="status" style={{fontSize:12}}>{status} · {stats}</footer>
   </main>;
