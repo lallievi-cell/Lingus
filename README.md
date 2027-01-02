@@ -90,6 +90,26 @@ Un fumetto segnala l'ultima voce che custodisce una parola: verde, ambra per l'e
 
 Orologio, scorte, coesione e dati numerici dipendono dalle parole corrispondenti. Prima di **Numero**, le quantità del mondo sono descritte qualitativamente. L'audio facoltativo comprende ambiente e segnali per ordini accettati, Scintille, nascite, perdita dei custodi e disastri; si attiva con il pulsante del suono.
 
+## Fauna nella valle 3D
+
+La [valle 3D](https://lallievi-cell.github.io/Lingus/?live3d=1) usa la partita corrente. In alternativa attivala da **Impostazioni e salvataggi → Valle in 3D**. La vista iniziale senza parametro resta quella 2D.
+
+- **Fauna** seleziona l’animale visibile più vicino al villaggio. Premi ancora per scorrere gli altri, poi le carcasse. Il mirino attiva e disattiva l’inseguimento. Trascina per sganciare la camera e usa la casa per tornare al campo.
+- Puoi anche toccare direttamente un animale e comporre un ordine. Come in 2D, di giorno i lupi indisturbati lontani dalle persone restano nascosti. Dopo aver imparato **Preda**, segui le impronte lasciate sul terreno asciutto dall’animale selezionato o cacciato.
+- **Mappa 2D** lascia la vista sperimentale. Per gli strumenti strategici, le funzioni avanzate e il pannello completo degli elementi usa la mappa 2D.
+- Lo [Studio della fauna](https://lallievi-cell.github.io/Lingus/?preview=animal) mostra gli stessi modelli senza toccare la partita. Prova Riposo, Passo, Corsa, la pausa, il rallentatore e il pulsante con l’osso. Il confronto usa una scala comune. Le corporature dello studio sono prove visive.
+
+### Verifica dei modelli
+
+Con le dipendenze del progetto e Three.js 0.180.0 installate, esegui dalla radice del repository
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_animals.py
+node scripts/verify-wildlife.mjs
+```
+
+Blender esporta le armature con i pesi dei vertici. Le animazioni sono calcolate in Three.js, senza clip incorporate. La verifica carica i GLB, controlla la posa di riposo, l’indipendenza delle copie, il contatto a terra su piano orizzontale e il ciclo di vita in scena. Il terreno inclina la superficie sotto l’animale e la quota è campionata al centro del corpo. Sui pendii ogni zampa può quindi scostarsi dal suolo.
+
 ## Salvataggi
 
 Autosave ogni cinque secondi nel `localStorage` del browser, chiave `lingus.save.v2`. La ripresa avviene in pausa. Le impostazioni consentono salvataggio immediato, esportazione/importazione JSON, recupero delle tre copie precedenti e conservazione di tre storie. Gli errori restano visibili; cambiare storia richiede prima di conservare quella aperta. Una modifica proveniente da un’altra scheda blocca le scritture della sessione precedente.

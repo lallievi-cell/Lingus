@@ -234,8 +234,9 @@ function App() {
     () => initialSave.game ?? createGame(freshMapSeed(), 'guided', 'random', REGION_WORLD_SIZE),
   );
   const [mapSession, setMapSession] = useState(0);
-  const [showLiveThree, setShowLiveThree] = useState(false);
-  const allowLiveThree = new URLSearchParams(window.location.search).get('live3d') === '1';
+  const [showLiveThree, setShowLiveThree] = useState(() =>
+    new URLSearchParams(window.location.search).get('live3d') === '1',
+  );
   const [panel, setPanel] = useState<Panel>(() =>
     initialSave.issue ? 'recovery' : game.started ? null : 'welcome',
   );
@@ -2126,18 +2127,19 @@ function App() {
             )}
           </div>
           <div className="map-frame">
-            {allowLiveThree && (
+            {showLiveThree && (
               <button
                 type="button"
-                onClick={() => setShowLiveThree((value) => !value)}
-                style={{ position: 'absolute', top: 8, left: 8, zIndex: 20 }}
+                onClick={() => setShowLiveThree(false)}
+                aria-label="Torna alla mappa 2D"
+                style={{ position:'absolute',top:8,left:8,zIndex:20,padding:'0 12px',minHeight:40,border:'1px solid #b6aa90',borderRadius:10,background:'#24372df5',color:'#eee7d8',fontWeight:700 }}
               >
-                {showLiveThree ? 'Torna alla mappa 2D' : 'Osserva la valle in 3D'}
+                Mappa 2D
               </button>
             )}
-            {allowLiveThree && showLiveThree ? (
+            {showLiveThree ? (
               <Suspense fallback={<p>Caricamento valle 3D…</p>}>
-                <LiveThreeMap key={mapRegionKey} state={game} onSelect={handleMapPick} selectedTarget={target} orderFeedback={orderFeedback} />
+                <LiveThreeMap key={mapRegionKey} focusRequest={focusRequest} state={game} onSelect={handleMapPick} selectedTarget={target} orderFeedback={orderFeedback} />
               </Suspense>
             ) : (
             <WorldMap
@@ -2173,7 +2175,7 @@ function App() {
             />
             )}
             {hasWord(game, 'C_01') && !(mobile && mobileTargetDetailsOpen) && (
-              <div className="day-cycle" data-night={season.isNight || undefined}>
+              <div className="day-cycle" style={showLiveThree?{bottom:'auto',top:8,left:'auto',right:8,transform:'none',pointerEvents:'none'}:undefined} data-night={season.isNight || undefined}>
                 <span className="cycle-emblem" aria-hidden="true">
                   {season.isNight ? <Glyph id="C_01" size={17} /> : <Sun size={17} />}
                 </span>
@@ -3606,6 +3608,20 @@ function App() {
               <small>
                 Ferma il tempo quando appare una Scintilla, nasce o muore un compagno, oppure si
                 perde una parola. Riprendi quando sei pronto.
+              </small>
+            </span>
+          </label>
+          <label className="event-pause-setting">
+            <input
+              type="checkbox"
+              checked={showLiveThree}
+              onChange={(event) => setShowLiveThree(event.target.checked)}
+            />
+            <span>
+              Valle in 3D
+              <small>
+                Vista sperimentale per questa sessione. Usa Fauna per seguire gli animali scoperti.
+                Puoi tornare alla mappa 2D in ogni momento.
               </small>
             </span>
           </label>

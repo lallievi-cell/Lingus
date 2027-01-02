@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createWildlife } from './valleyWildlife';
+import { isSpecies } from './animalMotion';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { GameState, Target } from '../game/types';
 import { isWorldPointRevealed } from '../game/worldDimensions';
@@ -275,13 +277,13 @@ export function createThreeTerrainScene(state: GameState) {
           let opacity = 0;
           for (const tile of adjacent) {
             const distance = Math.hypot(Math.max(0, Math.abs(x-tile.center.x)-tile.size/2), Math.max(0, Math.abs(z-tile.center.z)-tile.size/2));
-            opacity = Math.max(opacity, 1-THREE.MathUtils.smoothstep(distance,0,22+noise(x*0.08,z*0.08)*10));
+            opacity = Math.max(opacity, 1-THREE.MathUtils.smoothstep(distance,0,11+noise(x*0.08,z*0.08)*6));
           }
           alpha[i] = opacity;
           positions.setY(i, positions.getY(i)+0.08);
         }
         frontier.setAttribute('frontierAlpha',new THREE.BufferAttribute(alpha,1));
-        const veil = new THREE.MeshStandardMaterial({color:0xbcc9b9, transparent:true, depthWrite:false, roughness:1, fog:false, emissive:0xbcc9b9, emissiveIntensity:0.12});
+        const veil = new THREE.MeshStandardMaterial({color:0x26332e, transparent:true, depthWrite:false, roughness:1, fog:false, emissive:0x26332e, emissiveIntensity:0.12});
         veil.onBeforeCompile = shader => {
           shader.vertexShader = 'attribute float frontierAlpha; varying float vFrontierAlpha;\n'+shader.vertexShader;
           shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFrontierAlpha = frontierAlpha;');
@@ -982,10 +984,13 @@ export function createThreeTerrainScene(state: GameState) {
   scene.add(fallenWood);
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.5, terrain.size * 4);
-  camera.position.set(terrain.home.x + 95, 140, terrain.home.z + 95);
+  camera.position.set(terrain.home.x + 22, 34, terrain.home.z + 22);
   camera.lookAt(terrain.home.x, 0, terrain.home.z);
 
-  const selectionGeometry = new THREE.RingGeometry(0.85, 1, 48);
+  const wildlife=createWildlife(scene,camera,groundHeight,shadowGeometry,shadowMaterial);
+  const animalsReady=wildlife.update(state);
+  let selectedAnimal:string|undefined;
+  const selectionGeometry = new THREE.RingGeometry(0.925, 1, 64);
   selectionGeometry.rotateX(-Math.PI / 2);
   const selectionMaterial = new THREE.MeshBasicMaterial({
     color: 0xe7bd7d, transparent: true, opacity: 0.95,
@@ -1363,9 +1368,9 @@ export function createThreeTerrainScene(state: GameState) {
       scene.fog.color.copy(sky);
       scene.fog.density = blizzard ? 0.0055 : storm ? 0.0035 : drought ? 0.0025 : calendar.season === 3 ? 0.0016 : 0.0011;
     }
-    hemisphere.intensity = 0.78 + daylightFactor * 0.35;
+    hemisphere.intensity = calendar.isNight ? .87 : 1.32 + daylightFactor * .20;
     hemisphere.color.copy(moonlight).lerp(daylight, Math.max(daylightFactor, twilight * 0.4));
-    sun.intensity = 0.38 + daylightFactor * 2.15 + edge * 0.9;
+    sun.intensity = .48 + daylightFactor * 2.15 + edge * (calendar.isNight ? .56 : 1.14);
     sun.color.copy(calendar.isNight ? moonlight : warmLight).lerp(daylight, daylightFactor);
     if (storm || blizzard) {
       sun.intensity *= 0.42;
@@ -1406,7 +1411,7 @@ export function createThreeTerrainScene(state: GameState) {
   updateEnvironment(state);
   const destinations = new Map<string, THREE.Vector3>();
   // Animation is driven by simulation state, never by an invented work order.
-  type Motion = 'idle' | 'walk' | 'carry' | 'chop' | 'mine' | 'gather' | 'build' | 'sow' | 'till' | 'work' | 'eat' | 'fish' | 'deliver' | 'pickup';
+  type Motion = 'hunt' | 'idle' | 'walk' | 'carry' | 'chop' | 'mine' | 'gather' | 'build' | 'sow' | 'till' | 'work' | 'eat' | 'fish' | 'deliver' | 'pickup';
   const gaitPhases = new Map<string, number>();
   const motions = new Map<string, Motion>();
   const workMotions = new Map<string, Motion>();
@@ -1417,6 +1422,7 @@ export function createThreeTerrainScene(state: GameState) {
   const actorModels = new Map<string, { model: THREE.Group; ground: number; joints: Map<string, THREE.Object3D>; leftHand?: THREE.Object3D; rightHand?: THREE.Object3D }>();
   const motionFor = (unit: GameState['units'][number], targetKind?: string, buildingKind?: string): Motion => {
     switch (unit.action) {
+      case 'hunting': case 'combat': return targetKind && isSpecies(targetKind) ? 'hunt' : 'idle';
       case 'gathering':
         return targetKind === 'tree' ? 'chop' : targetKind === 'stone' || targetKind === 'ore' ? 'mine' : targetKind === 'fishery' ? 'fish' : 'gather';
       case 'building': return 'build';
@@ -1431,7 +1437,7 @@ export function createThreeTerrainScene(state: GameState) {
   const pulse = (phase: number, a: number, b: number, c: number, d: number) =>
     THREE.MathUtils.smoothstep(phase, a, b) * (1 - THREE.MathUtils.smoothstep(phase, c, d));
   const period: Record<Motion, number> = {
-    idle: 4, walk: .78, carry: .92, chop: 1.65, mine: 1.9, gather: 3.2,
+    hunt: 1, idle: 4, walk: .78, carry: .92, chop: 1.65, mine: 1.9, gather: 3.2,
     build: 3.8, sow: 3.6, till: 2.2, work: 2.4, eat: 1.8, fish: 3.4, deliver: 1.05, pickup: 1.05,
   };
 
@@ -1441,23 +1447,29 @@ export function createThreeTerrainScene(state: GameState) {
       if (!(object instanceof THREE.Mesh)) return;
       object.geometry.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
-      materials.forEach((material: THREE.Material) => material.dispose());
+      materials.forEach((material: THREE.Material) => {
+        if(material instanceof THREE.MeshStandardMaterial)material.map?.dispose();
+        material.dispose();
+      });
     });
   };
   const treeLoader = new GLTFLoader();
   const treesReady = Promise.all([
-    treeLoader.loadAsync(new URL('art/3d/tree-prototype.glb?v=ca07064', document.baseURI).href),
-    treeLoader.loadAsync(new URL('art/3d/tree-conifer.glb?v=ca07064', document.baseURI).href).catch(() => null),
+    treeLoader.loadAsync(new URL('art/3d/tree-prototype.glb?v=canopy2', document.baseURI).href),
+    treeLoader.loadAsync(new URL('art/3d/tree-conifer.glb?v=canopy2', document.baseURI).href).catch(() => null),
   ]).then(([{ scene: model }, conifer]) => {
       if (disposed || trees.length === 0) {
         disposeModel(model);
         if (conifer) disposeModel(conifer.scene);
         return;
       }
-      trees.forEach(({ anchor, fallback }, index) => {
+      trees.forEach(({ anchor, fallback }) => {
+        // Stable species and dimensions as new sectors are discovered.
+        const index=Math.imul(Math.round(anchor.position.x*100),31)+Math.round(anchor.position.z*100);
         const evergreen = !!conifer && hash(index, 103) < 0.3;
         const tree = (evergreen && conifer ? conifer.scene : model).clone(true);
         tree.rotation.y = index * 2.39996;
+        let cluster=0;
         tree.traverse((object) => {
           if (object instanceof THREE.Mesh) {
             object.castShadow = true;
@@ -1465,7 +1477,7 @@ export function createThreeTerrainScene(state: GameState) {
             for (const material of treeMaterials) {
               if (material instanceof THREE.MeshStandardMaterial && new URLSearchParams(location.search).has('treeShader')) detailTreeMaterial(material);
               if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name)) {
-                seasonalCrowns.push({ mesh: object, evergreen, seed: hash(index, seasonalCrowns.length + 127) });
+                seasonalCrowns.push({ mesh: object, evergreen, seed: hash(index, cluster++ + 127) });
                 if (evergreen && !evergreenMaterials.has(material)) evergreenMaterials.set(material, material.color.clone());
               }
               if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name) && !evergreen && !leafMaterials.has(material)) {
@@ -1583,7 +1595,8 @@ export function createThreeTerrainScene(state: GameState) {
     scene,
     camera,
     groundHeight,
-    assetsReady: Promise.all([treesReady, peopleReady]),
+    assetsReady: Promise.all([treesReady, peopleReady, animalsReady]),
+    animalPosition: wildlife.position,
     pick(ray: THREE.Raycaster, next: GameState): Target | null {
       const candidates = people.filter(({ anchor }) => anchor.visible);
       const hits = ray.intersectObjects(candidates.map(({ anchor }) => anchor), true);
@@ -1599,6 +1612,8 @@ export function createThreeTerrainScene(state: GameState) {
           object = object.parent;
         }
       }
+      const animal = wildlife.pick(ray,next);
+      if (animal) return animal;
       const resources = Array.from(resourceMeshes.entries()).filter(([id]) => {
         const entity = next.entities.find((entry) => entry.id === id);
         return entity && entity.amount > 0 && isWorldPointRevealed(next, entity.x, entity.y);
@@ -1649,16 +1664,25 @@ export function createThreeTerrainScene(state: GameState) {
     },
     updateSelection(target: Target | null, next: GameState) {
       selection.visible = false;
+      selectedAnimal=undefined;
       if (!target) return;
       const item = target.type === 'unit' ? next.units.find((unit) => unit.id === target.id)
         : target.type === 'entity' ? next.entities.find((entity) => entity.id === target.id)
+        : target.type === 'building' ? next.buildings.find(b=>b.id===target.id && b.hp>0)
         : target.type === 'point' ? target : undefined;
       if (!item || !isWorldPointRevealed(next, item.x, item.y)) return;
+      if (target.type==='entity' && 'kind' in item && isSpecies(item.kind)) {
+        if (!target.id || !wildlife.position(target.id)) return;
+        selectedAnimal=target.id;
+      }
       selection.position.set(item.x, groundHeight(item.x, item.y) + 0.08, item.y);
-      selection.scale.setScalar(target.type === 'entity' ? 2.2 : 1.15);
+      const animalRadius='kind' in item && item.kind==='mammoth'?2.9:1.32;
+      selection.scale.setScalar(selectedAnimal?animalRadius:target.type === 'entity' ? 2.2 : 1.15);
+      selection.renderOrder=4;
       selection.visible = true;
     },
     updateUnits(next: GameState) {
+      void wildlife.update(next,selectedAnimal);
       updateEnvironment(next);
       updateFires(next);
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
@@ -1681,7 +1705,8 @@ export function createThreeTerrainScene(state: GameState) {
         destinations.set(unit.id, destination);
         const target = current.targetId ? entities.get(current.targetId) : undefined;
         const building = buildings.get(current.jobBuildingId ?? current.targetId ?? '');
-        const motion = motionFor(current, target?.kind, building?.kind);
+        let motion = motionFor(current, target?.kind, building?.kind);
+        if(motion==='hunt' && (!target || target.hp<=0 || Math.hypot(current.x-target.x,current.y-target.y)>3.05))motion='idle';
         workMotions.set(unit.id, motion);
         const workTarget = target ?? building ?? (current.tx !== undefined && current.ty !== undefined ? { x: current.tx, y: current.ty } : undefined);
         if (workTarget && motion !== 'idle') workTargets.set(unit.id, workTarget);
@@ -1710,6 +1735,9 @@ export function createThreeTerrainScene(state: GameState) {
     },
     animateUnits(dt: number) {
       let changed = animateWeather(dt);
+      wildlife.animate(dt);
+      const tracked=selectedAnimal && wildlife.position(selectedAnimal);
+      if(tracked)selection.position.set(tracked.x,tracked.y+.08,tracked.z);
       for (const { anchor, unit } of people) {
         const shadow = contactShadows.get(unit.id);
         if (!shadow) continue;
@@ -1758,6 +1786,16 @@ export function createThreeTerrainScene(state: GameState) {
               case 'carry':
                 shoulder = -.48; elbow = -.85; armSide = side === 'L' ? .22 : -.22;
                 lean = .035; break;
+              case 'hunt': {
+                const thrust=pulse(cycle,.31,.52,.60,.89);
+                const windup=pulse(cycle,0,.22,.31,.51);
+                hip=-.24+sign*.15;knee=.45;
+                shoulder=side==='R'?.42*windup-1.28*thrust-.28:-.54-.22*windup;
+                elbow=side==='R'?-.92+.81*thrust:-.55;
+                armSide=sign*.17;lean=.12+.29*thrust-.12*windup;
+                bob=-.065-.065*thrust;sway=.08*(windup-thrust);
+                break;
+              }
               case 'chop':
                 shoulder = side === 'R' ? -.40 - 1.45 * strike : -.3 - .45 * strike;
                 elbow = -.25 - .5 * strike; knee = .12 * (1 - strike); lean = .20 * (1 - strike);
@@ -1854,6 +1892,7 @@ export function createThreeTerrainScene(state: GameState) {
     },
     dispose() {
       disposed = true;
+      wildlife.dispose();
       trees.forEach(({ anchor }) => disposeModel(anchor));
       people.forEach(({ anchor }) => disposeModel(anchor));
       scene.traverse((object) => {

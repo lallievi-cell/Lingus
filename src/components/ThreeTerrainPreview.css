@@ -1,0 +1,76 @@
+.valley-tools {
+  position: absolute;
+  inset: auto 8px 8px;
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  z-index: 4;
+  pointer-events: none;
+  container-type: inline-size;
+}
+.valley-tools > div {
+  background: #192d25f2;
+  border: 1px solid #b6aa908c;
+  color: #f6efda;
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  padding: 2px;
+  box-shadow: 0 3px 9px #101d1947;
+  pointer-events: auto;
+}
+.valley-tools button {
+  color: inherit;
+  border-radius: 9px;
+  background: transparent;
+  border: none;
+  min-width: 40px;
+  min-height: 42px;
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.valley-tools button:disabled {
+  opacity: 0.46;
+}
+.valley-tools button:is([aria-pressed='true'], :focus-visible, :active) {
+  background: #e4c48b;
+  color: #192d25;
+}
+.valley-tools .valley-observation {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  padding: 8px 12px;
+  font-size: 13px;
+  align-items: flex-start;
+  flex-direction: column;
+  pointer-events: none;
+}
+.valley-observation span {
+  font-size: 11px;
+  color: #dbc79d;
+}
+.valley-nav {
+  margin-left: auto;
+}
+.valley-nav span {
+  display: flex;
+}
+@container (max-width: 356px) {
+  .valley-nav button {
+    min-width: 36px;
+    padding: 0 4px;
+  }
+  .valley-views button {
+    min-width: 36px;
+    padding: 0 5px;
+  }
+}

@@ -38,6 +38,12 @@ for (let attempt = 0; attempt < 12; attempt++) {
       'art/meadow-brush.webp',
       'art/frame-slate.webp',
       'art/thought-flint.webp',
+      'art/3d/deer-prototype.glb',
+      'art/3d/wolf-prototype.glb',
+      'art/3d/wolf-alpha.glb',
+      'art/3d/mammoth-prototype.glb',
+      'art/3d/tree-prototype.glb',
+      'art/3d/tree-conifer.glb',
     ]) {
       const response = await fetch(new URL(path, site), {
         method: 'HEAD',

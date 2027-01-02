@@ -121,8 +121,26 @@ for i in range(9):
         for face, index in zip(mesh.polygons, indices):
             face.material_index = index
 
+def batch_tree(deciduous):
+    """Batch only the web export. Keep seasonal leaf groups independently visible."""
+    meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    leaf_parts = [o for o in meshes if o.name.startswith("Canopy")]
+    buckets = 4 if deciduous else 1
+    parts = [[o for o in meshes if o not in leaf_parts]]
+    parts.extend(leaf_parts[i::buckets] for i in range(buckets))
+    for batch in parts:
+        if len(batch) < 2:
+            continue
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in batch:
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = batch[0]
+        bpy.ops.object.join()
+
+
 # Export the broadleaf before constructing a separate conifer asset.
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "tree-prototype.blend").resolve()))
+batch_tree(True)
 bpy.ops.export_scene.gltf(filepath=str((out / "tree-prototype.glb").resolve()), export_format="GLB")
 
 bpy.ops.object.select_all(action="SELECT")
@@ -166,4 +184,5 @@ for tier in range(7):
         for face, index in zip(mesh.polygons, indices):
             face.material_index = index
 bpy.ops.wm.save_as_mainfile(filepath=str((out / "tree-conifer.blend").resolve()))
+batch_tree(False)
 bpy.ops.export_scene.gltf(filepath=str((out / "tree-conifer.glb").resolve()), export_format="GLB")

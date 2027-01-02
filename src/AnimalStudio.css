@@ -1,0 +1,208 @@
+html:has(.animal-studio),
+body:has(.animal-studio) {
+  min-width: 0;
+}
+.animal-studio {
+  --brass: #f0ce91;
+  --hairline: 1px solid #c6d4b72b;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100dvh;
+  background: #111f1c;
+  color: #f5f0dd;
+  padding: max(12px, env(safe-area-inset-top)) clamp(10px, 3vw, 48px)
+    max(12px, env(safe-area-inset-bottom));
+  gap: 12px;
+}
+.animal-studio header,
+.animal-studio header div,
+.animal-studio header a,
+.animal-studio button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.animal-studio header {
+  justify-content: space-between;
+  min-height: 40px;
+  font-size: 14px;
+}
+.animal-studio header span {
+  color: var(--brass);
+  font:
+    600 16px Georgia,
+    serif;
+  letter-spacing: 0.15em;
+}
+.animal-studio header i {
+  height: 14px;
+  width: 1px;
+  background: #c6d4b74a;
+}
+.animal-studio header a {
+  color: var(--brass);
+  font-size: 13px;
+  text-decoration: none;
+  min-height: 40px;
+}
+.animal-stage {
+  position: relative;
+  background: radial-gradient(ellipse at 48% 41%, #657c67, #324e43 57%, #1d342e 93%);
+  border: var(--hairline);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.animal-canvas {
+  position: absolute;
+  inset: 62px 0 0;
+}
+.animal-title {
+  position: absolute;
+  left: clamp(14px, 3vw, 36px);
+  top: clamp(12px, 2vh, 24px);
+  pointer-events: none;
+}
+.animal-title h1 {
+  font: 400 clamp(30px, 5vh, 60px)/1 var(--serif);
+  margin: 0 0 6px;
+  color: #fff6db;
+}
+.animal-title span,
+.animal-help {
+  font-size: 12px;
+  color: #f7f3e2;
+}
+.animal-help {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1b312ae0;
+  border-radius: 16px;
+  padding: 5px 12px;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+}
+.animal-controls {
+  width: 100%;
+  max-width: 700px;
+  justify-self: center;
+  display: grid;
+  gap: 7px;
+}
+.animal-options,
+.animal-tools {
+  display: flex;
+  gap: 3px;
+  border: var(--hairline);
+  border-radius: 12px;
+  padding: 3px;
+  background: #1a302a;
+}
+.animal-studio button {
+  font: 600 14px var(--sans);
+  background: transparent;
+  padding: 0 6px;
+  border-radius: 9px;
+  min-height: 41px;
+  flex: 1;
+  color: #eeeede;
+}
+.animal-options button {
+  white-space: nowrap;
+}
+.animal-tools {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  background: #142821bf;
+}
+.animal-tools button,
+.animal-play button:is(:first-child, :last-child) {
+  min-width: 40px;
+  flex: 0 0 40px;
+}
+.animal-studio .animal-compare,
+.animal-title button {
+  color: var(--brass);
+  border: 1px solid #e0c08450;
+  pointer-events: auto;
+}
+.animal-studio button:hover {
+  background: #ffffff12;
+}
+.animal-studio button[aria-pressed='true'] {
+  background: var(--brass);
+  color: #162621;
+}
+.animal-play button[aria-pressed='true'] {
+  background: #476652;
+  color: #fffbe9;
+}
+@media (min-width: 900px), (orientation: landscape) and (max-height: 580px) {
+  .animal-studio {
+    grid-template-columns: minmax(0, 1fr) clamp(318px, 34vw, 420px);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 16px;
+  }
+  .animal-studio header {
+    grid-column: 1/-1;
+  }
+  .animal-controls {
+    align-self: center;
+    gap: 13px;
+  }
+  .animal-options:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .animal-studio button {
+    min-height: 46px;
+  }
+}
+@media (max-height: 580px), (max-width: 370px) {
+  .animal-studio {
+    padding: 5px 8px;
+    gap: 5px;
+  }
+  .animal-studio header,
+  .animal-studio header a {
+    min-height: 30px;
+    font-size: 12px;
+  }
+  .animal-studio button {
+    font-size: 12px;
+    min-height: 36px;
+    padding: 0 3px;
+  }
+  .animal-title h1 {
+    font-size: 25px;
+  }
+  .animal-title span,
+  .animal-help {
+    font-size: 10px;
+  }
+  .animal-tools {
+    top: 6px;
+    right: 6px;
+  }
+  .animal-controls {
+    gap: 4px;
+  }
+}
+@media (orientation: landscape) and (max-height: 420px) {
+  .animal-studio {
+    grid-template-columns: minmax(0, 1fr) min(300px, 45vw);
+  }
+  .animal-help {
+    display: none;
+  }
+  .animal-canvas {
+    inset: 32px 0 2px;
+  }
+  .animal-options:first-child {
+    display: flex;
+  }
+}
