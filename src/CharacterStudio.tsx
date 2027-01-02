@@ -55,6 +55,13 @@ export default function CharacterStudio() {
     const stone = new THREE.Mesh(new THREE.DodecahedronGeometry(.075,0), new THREE.MeshStandardMaterial({color:0x777b75,roughness:1}));
     stone.scale.set(1.5,.7,.45); stone.position.set(.045,.39,0); axe.add(stone);
     axe.visible = false; scene.add(axe);
+    const cargo = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({color:0x765637,roughness:1});
+    for(let i=0;i<3;i++){
+      const log = new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.48,8),wood);
+      log.rotation.z=Math.PI/2; log.position.set(0,i===2?.07:0,(i-1)*.075); cargo.add(log);
+    }
+    cargo.visible=false; scene.add(cargo);
     const restRotations = new Map<string, THREE.Quaternion>();
     const release = (root: THREE.Object3D) => root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
@@ -103,8 +110,9 @@ export default function CharacterStudio() {
         }
       }
       axe.visible = false;
+      cargo.visible = false;
       if (model && selected === 5) {
-        const walking = actionRef.current === 'walk';
+        const walking = actionRef.current === 'walk' || actionRef.current === 'carry';
         const working = actionRef.current === 'work';
         const pose = (name: string, x: number, y: number, z: number) => {
           const bone = model?.getObjectByName(name);
@@ -214,6 +222,23 @@ export default function CharacterStudio() {
         set('Elbow_R',.55*place+.35*hammer+.6*hit,0,0);
         model.position.y = -.07*place;
       }
+      if (model && selected === 5 && actionRef.current === 'carry') {
+        const set = (name:string,x:number,y:number,z:number) => {
+          const bone = model?.getObjectByName(name), rest = restRotations.get(name);
+          if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
+        };
+        set('Shoulder_L',-.45,0,-.12); set('Shoulder_R',-.45,0,.12);
+        set('Elbow_L',1.05,0,0); set('Elbow_R',1.05,0,0);
+        set('Spine',.08,0,0);
+        model.updateMatrixWorld(true);
+        const left=model.getObjectByName('Hand_L'), right=model.getObjectByName('Hand_R');
+        if(left && right){
+          const l=left.getWorldPosition(new THREE.Vector3()), r=right.getWorldPosition(new THREE.Vector3());
+          cargo.position.copy(l).add(r).multiplyScalar(.5);
+          cargo.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),r.sub(l).normalize());
+          cargo.visible=true;
+        }
+      }
       controls.update(); renderer.render(scene, camera); frame = requestAnimationFrame(animate);
     };
     frame = requestAnimationFrame(animate);
@@ -223,7 +248,7 @@ export default function CharacterStudio() {
     <header style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
       <strong>LINGUS · Character Studio</strong>
       <select aria-label="Personaggio" value={selected} onChange={e=>setSelected(Number(e.target.value))}>{models.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>
-      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option><option value="gather">Raccolta vegetali (rig)</option><option value="build">Costruzione (rig)</option></select>
+      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option><option value="gather">Raccolta vegetali (rig)</option><option value="build">Costruzione (rig)</option><option value="carry">Trasporto legna (rig)</option></select>
       <span>{status || triangles.toLocaleString() + ' triangoli'}</span>
     </header>
     <div ref={host} style={{flex:1,minHeight:0,overflow:'hidden',touchAction:'none'}}/>
