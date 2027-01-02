@@ -23,6 +23,30 @@ cream = material("Pale throat and rump", (.64,.48,.29))
 hoof = material("Hooves and nose", (.065,.045,.033))
 horn = material("Antler bone", (.49,.38,.24))
 eye = material("Eyes", (.018,.012,.008))
+coat_texture(coat,21)
+coat_texture(dark,22)
+coat_texture(cream,23)
+
+# Packed coat textures remain available in the exported GLB.
+def coat_texture(mat, seed):
+    import math
+    import random
+    rng=random.Random(seed)
+    size=128
+    img=bpy.data.images.new(mat.name+" grain",width=size,height=size,alpha=True)
+    base=mat.diffuse_color[:3]
+    pixels=[]
+    for y in range(size):
+        for x in range(size):
+            strand=math.sin(x*.77+math.sin(y*.11)*1.6)
+            grain=.88+.09*strand+.12*rng.random()
+            pixels.extend([min(1,c*grain) for c in base]+[1])
+    img.pixels.foreach_set(pixels)
+    img.pack()
+    nodes=mat.node_tree.nodes
+    tex=nodes.new("ShaderNodeTexImage")
+    tex.image=img
+    mat.node_tree.links.new(tex.outputs["Color"],nodes.get("Principled BSDF").inputs["Base Color"])
 
 def oval(name, loc, scale, mat):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, location=loc)
@@ -104,6 +128,9 @@ bpy.ops.object.delete(use_global=False)
 fur=material("Wolf ash coat",(.24,.235,.21))
 saddle=material("Wolf dark saddle",(.115,.12,.115))
 light=material("Wolf pale underside",(.45,.42,.34))
+coat_texture(fur,31)
+coat_texture(saddle,32)
+coat_texture(light,33)
 oval("Torso",(0,.04,.69),(.22,.53,.25),fur)
 oval("Chest",(0,-.32,.72),(.23,.27,.29),fur)
 oval("Haunch",(0,.38,.65),(.20,.26,.23),fur)
@@ -140,6 +167,8 @@ bpy.ops.export_scene.gltf(filepath=str((out/"wolf-prototype.glb").resolve()),exp
 # darker saddle, heavier shoulders and independent editable source.
 alpha_coat=material("Alpha charcoal coat",(.13,.14,.13))
 alpha_ruff=material("Alpha silver ruff",(.31,.32,.29))
+coat_texture(alpha_coat,41)
+coat_texture(alpha_ruff,42)
 for obj in list(bpy.context.scene.objects):
     if obj.type!="MESH": continue
     for i,mat in enumerate(obj.data.materials):
@@ -170,6 +199,9 @@ wool=material("Mammoth umber wool",(.22,.115,.055))
 wool_dark=material("Mammoth dark wool",(.12,.065,.035))
 wool_light=material("Mammoth warm wool",(.33,.18,.085))
 ivory=material("Weathered ivory",(.74,.65,.46))
+coat_texture(wool,51)
+coat_texture(wool_dark,52)
+coat_texture(wool_light,53)
 oval("Barrel torso",(0,.15,2.05),(.86,1.55,1.05),wool)
 oval("Shoulder hump",(0,-.65,2.55),(.79,.80,.93),wool_dark)
 oval("Rump",(0,1.02,1.94),(.74,.65,.83),wool)
