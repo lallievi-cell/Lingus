@@ -990,6 +990,11 @@ export function createThreeTerrainScene(state: GameState) {
   const wildlife=createWildlife(scene,camera,groundHeight,shadowGeometry,shadowMaterial);
   const animalsReady=wildlife.update(state);
   let selectedAnimal:string|undefined;
+  let subjectHeight=0;
+  let subjectRadius=0;
+  const sightLine={value:new THREE.Vector4()};
+  const opening={value:0};
+  const viewPoint=new THREE.Vector3();
   const selectionGeometry = new THREE.RingGeometry(0.925, 1, 64);
   selectionGeometry.rotateX(-Math.PI / 2);
   const selectionMaterial = new THREE.MeshBasicMaterial({
@@ -1115,6 +1120,35 @@ export function createThreeTerrainScene(state: GameState) {
     };
     material.customProgramCacheKey = () => bark ? 'lingus-bark-detail-v1' : 'lingus-leaf-detail-v1';
     material.needsUpdate = true;
+  };
+  // Only remove fragments between the camera and a selected subject. The
+  // same screen-space threshold for every leaf keeps overlapping sprays from
+  // filling the opening. The tree's silhouette and shadow elsewhere stay intact.
+  const sightMaterials=new WeakSet<THREE.MeshStandardMaterial>();
+  const preserveSightLine=(material:THREE.MeshStandardMaterial)=>{
+    if(sightMaterials.has(material))return;
+    sightMaterials.add(material);
+    const original=material.onBeforeCompile.bind(material);
+    const cacheKey=material.customProgramCacheKey();
+    material.onBeforeCompile=(shader,renderer)=>{
+      original(shader,renderer);
+      shader.uniforms.subjectView=sightLine;
+      shader.uniforms.subjectBlend=opening;
+      shader.fragmentShader='uniform vec4 subjectView; uniform float subjectBlend;\n'+shader.fragmentShader;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+        if (subjectBlend > 0.001 && vViewPosition.z < subjectView.z + 0.18) {
+          vec2 offset = vViewPosition.xy * subjectView.z / max(0.1, vViewPosition.z) - subjectView.xy;
+          float distanceRatio = length(offset) / max(0.01, subjectView.w);
+          if (distanceRatio < 1.35) {
+            float coverage = subjectBlend * (1.0 - smoothstep(0.83, 1.35, distanceRatio));
+            float noiseSample = fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056,0.00583715))));
+            if (noiseSample < coverage) discard;
+          }
+        }
+      `);
+    };
+    material.customProgramCacheKey=()=>cacheKey+'-subject-v1';
+    material.needsUpdate=true;
   };
   let appliedSeason = -1;
   let foliageSeason = 0;
@@ -1476,6 +1510,7 @@ export function createThreeTerrainScene(state: GameState) {
             const treeMaterials = Array.isArray(object.material) ? object.material : [object.material];
             for (const material of treeMaterials) {
               if (material instanceof THREE.MeshStandardMaterial && new URLSearchParams(location.search).has('treeShader')) detailTreeMaterial(material);
+              if (material instanceof THREE.MeshStandardMaterial) preserveSightLine(material);
               if (material instanceof THREE.MeshStandardMaterial && /leaf|leaves|foliage|canopy/i.test(material.name)) {
                 seasonalCrowns.push({ mesh: object, evergreen, seed: hash(index, cluster++ + 127) });
                 if (evergreen && !evergreenMaterials.has(material)) evergreenMaterials.set(material, material.color.clone());
@@ -1665,6 +1700,7 @@ export function createThreeTerrainScene(state: GameState) {
     updateSelection(target: Target | null, next: GameState) {
       selection.visible = false;
       selectedAnimal=undefined;
+      subjectRadius=0;
       if (!target) return;
       const item = target.type === 'unit' ? next.units.find((unit) => unit.id === target.id)
         : target.type === 'entity' ? next.entities.find((entity) => entity.id === target.id)
@@ -1679,6 +1715,11 @@ export function createThreeTerrainScene(state: GameState) {
       const animalRadius='kind' in item && item.kind==='mammoth'?2.9:1.32;
       selection.scale.setScalar(selectedAnimal?animalRadius:target.type === 'entity' ? 2.2 : 1.15);
       selection.renderOrder=4;
+      if(selectedAnimal || target.type==='unit'){
+        const mammoth='kind' in item && item.kind==='mammoth';
+        subjectHeight= 'hp' in item && item.hp<=0 ? .35 : mammoth ? 1.6 : .95;
+        subjectRadius=mammoth ? 3.05 : 1.68;
+      }
       selection.visible = true;
     },
     updateUnits(next: GameState) {
@@ -1738,6 +1779,18 @@ export function createThreeTerrainScene(state: GameState) {
       wildlife.animate(dt);
       const tracked=selectedAnimal && wildlife.position(selectedAnimal);
       if(tracked)selection.position.set(tracked.x,tracked.y+.08,tracked.z);
+      let strength=0;
+      if(selection.visible && subjectRadius>0){
+        viewPoint.copy(selection.position);
+        viewPoint.y+=subjectHeight;
+        viewPoint.applyMatrix4(camera.matrixWorldInverse).negate();
+        if(viewPoint.z>0){
+          strength=1-THREE.MathUtils.smoothstep(viewPoint.z,18,38);
+          sightLine.value.set(viewPoint.x,viewPoint.y,viewPoint.z,subjectRadius);
+        }
+      }
+      opening.value+=(strength-opening.value)*(1-Math.exp(-12*Math.min(dt,.1)));
+      if(Math.abs(opening.value-strength)<.003)opening.value=strength;
       for (const { anchor, unit } of people) {
         const shadow = contactShadows.get(unit.id);
         if (!shadow) continue;
