@@ -18,12 +18,16 @@ import './components/ValleyJournals.css';
 
 const preview = new URLSearchParams(window.location.search).get('preview') === 'three';
 const characterPreview = new URLSearchParams(window.location.search).get('preview') === 'character';
+const animalPreview = new URLSearchParams(window.location.search).get('preview') === 'animal';
+const AnimalStudio = React.lazy(() => import('./AnimalStudio'));
 const CharacterStudio = React.lazy(() => import('./CharacterStudio'));
 const ThreePreview = React.lazy(() => import('./ThreePreviewEntry'));
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    {characterPreview ? (
+    {animalPreview ? (
+      <React.Suspense fallback={<p>Caricamento Animal Studio…</p>}><AnimalStudio /></React.Suspense>
+    ) : characterPreview ? (
       <React.Suspense fallback={<p>Caricamento Character Studio…</p>}><CharacterStudio /></React.Suspense>
     ) : preview ? (
       <React.Suspense fallback={<p>Caricamento anteprima 3D…</p>}>
