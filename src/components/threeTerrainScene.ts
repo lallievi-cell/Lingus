@@ -582,6 +582,42 @@ export function createThreeTerrainScene(state: GameState) {
     for(const [id,root] of groundLoads)if(!seen.has(id)){scene.remove(root);groundLoads.delete(id);resourceMeshes.delete(id);}
   };
   updateGroundLoads(state);
+  // MAP3D.03c: a real depot, with a fixed empty storage structure.
+  const depotMeshes = new Map<string, THREE.Group>();
+  const depotPostGeo = new THREE.CylinderGeometry(.09,.13,1,8);
+  const depotBoardGeo = new THREE.BoxGeometry(1,1,1);
+  const depotWood = new THREE.MeshStandardMaterial({color:0x77563b,roughness:1});
+  const depotFloor = new THREE.MeshStandardMaterial({color:0x9a8058,roughness:1});
+  const depotRoof = new THREE.MeshStandardMaterial({color:0x998052,roughness:1});
+  const updateDepots = (next: GameState) => {
+    const seen=new Set<string>();
+    for(const b of next.buildings){
+      if(b.kind!=='depot'||b.hp<=0||b.completed===false||!isWorldPointRevealed(next,b.x,b.y))continue;
+      seen.add(b.id);
+      let root=depotMeshes.get(b.id);
+      if(!root){
+        root=new THREE.Group();
+        const beam=(x:number,y:number,z:number,sx:number,sy:number,sz:number,mat:THREE.Material=depotWood)=>{
+          const m=new THREE.Mesh(depotBoardGeo,mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=true;m.receiveShadow=true;root!.add(m);return m;
+        };
+        for(const x of [-1.65,1.65])for(const z of [-1.15,1.15]){
+          const post=new THREE.Mesh(depotPostGeo,depotWood);post.scale.y=2.3;post.position.set(x,1.15,z);post.castShadow=true;root.add(post);
+        }
+        for(let i=0;i<8;i++)beam(-1.55+i*.44,.16,0,.40,.17,2.55,depotFloor);
+        for(const z of [-1.15,1.15])beam(0,2.25,z,3.65,.15,.16);
+        for(const x of [-1.65,1.65])beam(x,2.25,0,.16,.15,2.6);
+        for(const side of [-1,1]){
+          const roof=beam(0,2.65,side*.67,3.95,.16,1.58,depotRoof);
+          roof.rotation.x=side*.40;
+        }
+        for(let i=0;i<4;i++)beam(0,.45+i*.32,-1.15,3.3,.15,.12);
+        scene.add(root);depotMeshes.set(b.id,root);
+      }
+      root.position.set(b.x,groundHeight(b.x,b.y),b.y);
+    }
+    for(const [id,root] of depotMeshes)if(!seen.has(id)){scene.remove(root);depotMeshes.delete(id);}
+  };
+  updateDepots(state);
   const shadowGeometry = new THREE.PlaneGeometry(2, 2);
   shadowGeometry.rotateX(-Math.PI / 2);
   const contactPixels = new Uint8Array(64 * 64 * 4);
@@ -1535,6 +1571,18 @@ export function createThreeTerrainScene(state: GameState) {
           object = object.parent;
         }
       }
+      const depotHits=ray.intersectObjects(Array.from(depotMeshes.values()),true);
+      for(const hit of depotHits){
+        let obj:THREE.Object3D|null=hit.object;
+        while(obj){
+          const entry=Array.from(depotMeshes.entries()).find(([,root])=>root===obj);
+          if(entry){
+            const b=next.buildings.find(b=>b.id===entry[0]);
+            if(b&&b.hp>0&&isWorldPointRevealed(next,b.x,b.y))return {type:'building',id:b.id,x:b.x,y:b.y};
+          }
+          obj=obj.parent;
+        }
+      }
       const ground = ray.intersectObjects(groundMeshes, false)[0];
       if (ground && isWorldPointRevealed(next, ground.point.x, ground.point.z))
         return { type: 'point', x: ground.point.x, y: ground.point.z };
@@ -1572,6 +1620,7 @@ export function createThreeTerrainScene(state: GameState) {
       const entities = new Map(next.entities.map((entity) => [entity.id, entity]));
       updateNaturalNodes(next);
       updateGroundLoads(next);
+      updateDepots(next);
       updateOreDetails(next);
       for (const [id, mesh] of resourceMeshes) {
         const entity = entities.get(id);
