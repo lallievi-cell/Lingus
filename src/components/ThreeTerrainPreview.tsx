@@ -19,6 +19,7 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
   const redraw = useRef<(() => void) | null>(null);
   const cameraHome = useRef<(() => void) | null>(null);
   const cameraNorth = useRef<(() => void) | null>(null);
+  const cameraZoom = useRef<((distance:number)=>void) | null>(null);
   const compass = useRef<HTMLSpanElement>(null);
   const followId = useRef<string | null>(null);
   const [following,setFollowing] = useState(false);
@@ -60,8 +61,9 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
     controls.target.set(initialState.current.home.x, 0, initialState.current.home.y);
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
-    controls.minDistance = 12;
+    controls.minDistance = 6;
     controls.maxDistance = 260;
+    controls.zoomSpeed = .85;
     controls.enablePan = true;
     controls.screenSpacePanning = false;
     controls.panSpeed = 1;
@@ -181,6 +183,15 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
           followChanged=Math.abs(dx)+Math.abs(dz)>.0001;
         }else{followId.current=null;setFollowing(false);}
       }
+      let zoomChanged=false;
+      if(zoomGoal!==null){
+        const offset=terrain.camera.position.clone().sub(controls.target);
+        const distance=offset.length();
+        const next=THREE.MathUtils.lerp(distance,zoomGoal,1-Math.exp(-7*dt));
+        if(distance>0)terrain.camera.position.copy(controls.target).add(offset.multiplyScalar(next/distance));
+        zoomChanged=true;
+        if(Math.abs(next-zoomGoal)<.03)zoomGoal=null;
+      }
       const cameraChanged = controls.update();
       if(compass.current)compass.current.style.transform='rotate('+(-controls.getAzimuthalAngle())+'rad)';
       const size = getWorldSize(latest.current.state);
@@ -243,7 +254,8 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       mounted = false;
       liveScene.current = null;
       redraw.current = null;
-      cameraHome.current = null; cameraNorth.current = null;
+      cameraHome.current = null; cameraNorth.current = null; cameraZoom.current=null;
+      controls.removeEventListener('start',cancelZoom);
       observer.disconnect();
       window.cancelAnimationFrame(frame);
       recenter.current=null;
@@ -275,6 +287,9 @@ export function ThreeTerrainPreview({ state, onSelect, selectedTarget, orderFeed
       {!unavailable && <div style={{position:'absolute',right:12,bottom:16,display:'flex',gap:8,alignItems:'center',zIndex:4}}>
         <span aria-label="Bussola: nord" style={{width:44,height:44,borderRadius:'50%',background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',display:'grid',placeItems:'center'}}><span ref={compass} style={{display:'block',fontWeight:700}}>↑ N</span></span>
         <button type="button" onClick={()=>recenter.current?.()} aria-label="Torna al villaggio" style={{minHeight:44,padding:'0 12px',borderRadius:8,background:'#26352f',color:'#eee7d8',border:'1px solid #a79b7e',fontWeight:600}}>⌂ Villaggio</button>
+      </div>}
+      {!unavailable && <div style={{position:'absolute',left:12,bottom:12,display:'flex',gap:4,zIndex:4,background:'#24372d',border:'1px solid #b6aa90',borderRadius:10,padding:3}}>
+        {([{label:'Vicino',distance:9},{label:'Villaggio',distance:48},{label:'Territorio',distance:210}]).map(p=><button key={p.label} type="button" onClick={()=>cameraZoom.current?.(p.distance)} style={{minHeight:40,padding:'0 9px',border:0,borderRadius:6,background:'transparent',color:'#eee7d8',fontSize:12}}>{p.label}</button>)}
       </div>}
       {!unavailable && <div style={{position:'absolute',right:12,bottom:12,display:'flex',gap:8,zIndex:4}}>
         {selectedUnitId && <button type="button" aria-pressed={following} aria-label={following?'Smetti di seguire abitante':'Segui abitante'} onClick={()=>{followId.current=following?null:selectedUnitId;setFollowing(!following);}} style={{width:46,height:46,border:'1px solid #b6aa90',borderRadius:12,background:following?'#b89a61':'#24372d',color:following?'#24372d':'#eee7d8',display:'grid',placeItems:'center'}}>
