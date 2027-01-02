@@ -65,13 +65,6 @@ export default function CharacterStudio() {
       cargo.add(log);
     }
     cargo.visible=false; scene.add(cargo);
-    const cargo = new THREE.Group();
-    const wood = new THREE.MeshStandardMaterial({color:0x765637,roughness:1});
-    for(let i=0;i<3;i++){
-      const log = new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.48,8),wood);
-      log.rotation.z=Math.PI/2; log.position.set(0,i===2?.07:0,(i-1)*.075); cargo.add(log);
-    }
-    cargo.visible=false; scene.add(cargo);
     const restRotations = new Map<string, THREE.Quaternion>();
     const release = (root: THREE.Object3D) => root.traverse(obj => {
       if (obj instanceof THREE.Mesh) {
@@ -120,7 +113,6 @@ export default function CharacterStudio() {
         }
       }
       axe.visible = false; cargo.visible = false;
-      cargo.visible = false;
       if (model && selected === 5) {
         const walking = actionRef.current === 'walk' || actionRef.current === 'carry';
         const working = actionRef.current === 'work';
@@ -237,23 +229,6 @@ export default function CharacterStudio() {
           const bone = model?.getObjectByName(name), rest = restRotations.get(name);
           if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
         };
-        set('Shoulder_L',-.45,0,-.12); set('Shoulder_R',-.45,0,.12);
-        set('Elbow_L',1.05,0,0); set('Elbow_R',1.05,0,0);
-        set('Spine',.08,0,0);
-        model.updateMatrixWorld(true);
-        const left=model.getObjectByName('Hand_L'), right=model.getObjectByName('Hand_R');
-        if(left && right){
-          const l=left.getWorldPosition(new THREE.Vector3()), r=right.getWorldPosition(new THREE.Vector3());
-          cargo.position.copy(l).add(r).multiplyScalar(.5);
-          cargo.quaternion.setFromUnitVectors(new THREE.Vector3(1,0,0),r.sub(l).normalize());
-          cargo.visible=true;
-        }
-      }
-      if (model && selected === 5 && actionRef.current === 'carry') {
-        const set = (name:string,x:number,y:number,z:number) => {
-          const bone = model?.getObjectByName(name), rest = restRotations.get(name);
-          if (bone && rest) bone.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z)));
-        };
         set('Spine',.10,0,0);
         set('Shoulder_L',-.48,0,-.12); set('Shoulder_R',-.48,0,.12);
         set('Elbow_L',.95,0,0); set('Elbow_R',.95,0,0);
@@ -266,9 +241,8 @@ export default function CharacterStudio() {
           cargo.visible=true;
         }
       }
-      if (model && selected === 5 && ['sow','till'].includes(actionRef.current)) {
-        const sow = actionRef.current === 'sow';
-        const cycle = (t % (sow ? 3.6 : 2.2)) / (sow ? 3.6 : 2.2);
+      if (model && selected === 5 && actionRef.current === 'till') {
+        const cycle = (t % 2.2) / 2.2;
         const bend = THREE.MathUtils.smoothstep(cycle,0,.25)*(1-THREE.MathUtils.smoothstep(cycle,.72,1));
         const gesture = Math.sin(cycle*Math.PI*2);
         const set = (name:string,x:number,y:number,z:number) => {
@@ -278,12 +252,12 @@ export default function CharacterStudio() {
         set('Hip_L',-.35*bend,0,0); set('Hip_R',-.35*bend,0,0);
         set('Knee_L',.65*bend,0,0); set('Knee_R',.65*bend,0,0);
         set('Foot_L',-.25*bend,0,0); set('Foot_R',-.25*bend,0,0);
-        set('Spine',.36*bend,0,sow?.08*bend:0);
+        set('Spine',.36*bend,0,0);
         set('Head',.15*bend,0,0);
-        set('Shoulder_R',-.65*bend-(sow?.25:.55)*gesture,0,.12);
+        set('Shoulder_R',-.65*bend-(.55)*gesture,0,.12);
         set('Elbow_R',.35+.35*(1-bend),0,0);
-        set('Shoulder_L',sow?-.25:-.65*bend-.55*gesture,0,-.12);
-        set('Elbow_L',sow?.8:.45,0,0);
+        set('Shoulder_L',-.65*bend-.55*gesture,0,-.12);
+        set('Elbow_L',.45,0,0);
         model.position.y=-.11*bend;
       }
       if (model && selected === 5 && actionRef.current === 'sow') {
@@ -314,7 +288,7 @@ export default function CharacterStudio() {
     <header style={{display:'flex',gap:12,alignItems:'center',flexWrap:'wrap'}}>
       <strong>LINGUS · Character Studio</strong>
       <select aria-label="Personaggio" value={selected} onChange={e=>setSelected(Number(e.target.value))}>{models.map(([name],i)=><option key={name} value={i}>{name}</option>)}</select>
-      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option><option value="gather">Raccolta vegetali (rig)</option><option value="build">Costruzione (rig)</option><option value="carry">Trasporto legna (rig)</option><option value="sow">Semina (rig)</option><option value="sow">Semina (rig)</option><option value="till">Preparazione terreno (rig)</option><option value="carry">Trasporto legna (rig)</option></select>
+      <select aria-label="Animazione" value={action} onChange={e=>setAction(e.target.value)}><option value="idle">Riposo</option><option value="walk">Camminata</option><option value="work">Lavoro</option><option value="chop">Taglio legna (rig)</option><option value="mine">Estrazione pietra (rig)</option><option value="gather">Raccolta vegetali (rig)</option><option value="build">Costruzione (rig)</option><option value="carry">Trasporto legna (rig)</option><option value="sow">Semina (rig)</option><option value="till">Preparazione terreno (rig)</option></select>
       <span>{status || triangles.toLocaleString() + ' triangoli'}</span>
     </header>
     <div ref={host} style={{flex:1,minHeight:0,overflow:'hidden',touchAction:'none'}}/>

@@ -758,19 +758,38 @@ export function createThreeTerrainScene(state: GameState) {
   scene.add(selection);
   const orderMarks = new THREE.Group();
   scene.add(orderMarks);
-  // A single neutral bundle represents carrying, never a count of resources.
+  // A real carried resource selects a silhouette; never display a fictitious quantity.
   const bundleGeometry = new THREE.SphereGeometry(1, 12, 8);
   const bundleMaterial = new THREE.MeshStandardMaterial({ color: 0x9b8057, roughness: 1 });
-  const bundles = new Map<string, THREE.Mesh>();
+  const carriedLogGeometry = new THREE.CylinderGeometry(.045, .055, .48, 7);
+  carriedLogGeometry.rotateZ(Math.PI / 2);
+  const carriedLogMaterial = new THREE.MeshStandardMaterial({ color: 0x795536, roughness: 1 });
+  const bundles = new Map<string, THREE.Group>();
   for (const { anchor, unit } of people) {
-    const bundle = new THREE.Mesh(bundleGeometry, bundleMaterial);
-    bundle.scale.set(0.24, 0.19, 0.18);
-    bundle.position.set(0, 0.99, 0.32);
+    const bundle = new THREE.Group();
+    const pouch = new THREE.Mesh(bundleGeometry, bundleMaterial);
+    pouch.scale.set(.24, .19, .18);
+    pouch.castShadow = true;
+    pouch.name = 'Pouch';
+    bundle.add(pouch);
+    const wood = new THREE.Group();
+    wood.name = 'Wood';
+    for (let i = 0; i < 3; i++) {
+      const log = new THREE.Mesh(carriedLogGeometry, carriedLogMaterial);
+      log.position.set(0, i === 2 ? .075 : 0, i === 2 ? 0 : (i === 0 ? -.055 : .055));
+      log.castShadow = true;
+      wood.add(log);
+    }
+    bundle.add(wood);
+    const hasWood = unit.carry?.resource === 'wood';
+    wood.visible = hasWood;
+    pouch.visible = !hasWood;
+    bundle.position.set(0, .99, .32);
     bundle.visible = !!unit.carry && unit.carry.amount > 0;
-    bundle.castShadow = true;
     anchor.add(bundle);
     bundles.set(unit.id, bundle);
   }
+  const leftGrip = new THREE.Vector3(), rightGrip = new THREE.Vector3();
   const skyUniforms = {
     horizon: { value: new THREE.Color(0xbcc9b9) },
     zenith: { value: new THREE.Color(0x779eb5) },
@@ -1135,8 +1154,33 @@ export function createThreeTerrainScene(state: GameState) {
   };
   updateEnvironment(state);
   const destinations = new Map<string, THREE.Vector3>();
+  // Animation is driven by simulation state, never by an invented work order.
+  type Motion = 'idle' | 'walk' | 'carry' | 'chop' | 'mine' | 'gather' | 'build' | 'sow' | 'till' | 'work' | 'eat' | 'fish';
   const gaitPhases = new Map<string, number>();
-  const liveActions = new Map<string, string>();
+  const motions = new Map<string, Motion>();
+  const workMotions = new Map<string, Motion>();
+  const workTargets = new Map<string, { x: number; y: number }>();
+  const actorModels = new Map<string, { model: THREE.Group; ground: number; joints: Map<string, THREE.Object3D>; leftHand?: THREE.Object3D; rightHand?: THREE.Object3D }>();
+  const motionFor = (unit: GameState['units'][number], targetKind?: string, buildingKind?: string): Motion => {
+    switch (unit.action) {
+      case 'gathering':
+        return targetKind === 'tree' ? 'chop' : targetKind === 'stone' || targetKind === 'ore' ? 'mine' : targetKind === 'fishery' ? 'fish' : 'gather';
+      case 'building': return 'build';
+      case 'planting': return 'sow';
+      case 'farming': return 'till';
+      case 'working': return buildingKind === 'farm' ? 'till' : 'work';
+      case 'smelting': case 'copying': case 'researching': case 'crafting': case 'cooking': return 'work';
+      case 'eating': return 'eat';
+      default: return 'idle';
+    }
+  };
+  const pulse = (phase: number, a: number, b: number, c: number, d: number) =>
+    THREE.MathUtils.smoothstep(phase, a, b) * (1 - THREE.MathUtils.smoothstep(phase, c, d));
+  const period: Record<Motion, number> = {
+    idle: 4, walk: .78, carry: .92, chop: 1.65, mine: 1.9, gather: 3.2,
+    build: 3.8, sow: 3.6, till: 2.2, work: 2.4, eat: 1.8, fish: 3.4,
+  };
+
   let disposed = false;
   const disposeModel = (root: THREE.Object3D) => {
     root.traverse((object) => {
@@ -1263,6 +1307,18 @@ export function createThreeTerrainScene(state: GameState) {
         if (Number.isFinite(bounds.min.y)) person.position.y -= bounds.min.y;
         anchor.remove(fallback);
         anchor.add(person);
+        const joints = new Map<string, THREE.Object3D>();
+        for (const side of ['L', 'R']) for (const name of ['Hip', 'Knee', 'Shoulder', 'Elbow']) {
+          const joint = person.getObjectByName(name + '_' + side);
+          if (joint) joints.set(name + '_' + side, joint);
+        }
+        const hand = (side: string) => joints.get('Elbow_' + side)?.children.find(part => /^Hand/i.test(part.name));
+        actorModels.set(unit.id, { model: person, ground: person.position.y, joints, leftHand: hand('L'), rightHand: hand('R') });
+        const bundle = bundles.get(unit.id);
+        if (bundle) {
+          bundle.position.set(0, .99 * stature, .32 * stature);
+          bundle.scale.multiplyScalar(stature);
+        }
       });
     })
     .catch(() => {
@@ -1344,6 +1400,7 @@ export function createThreeTerrainScene(state: GameState) {
         mesh.visible = !!entity && entity.amount > 0 && isWorldPointRevealed(next, entity.x, entity.y);
       }
       const byId = new Map(next.units.map((unit) => [unit.id, unit]));
+      const buildings = new Map(next.buildings.map((building) => [building.id, building]));
       for (const { anchor, unit } of people) {
         const current = byId.get(unit.id);
         anchor.visible = !!current && isWorldPointRevealed(next, current.x, current.y);
@@ -1351,9 +1408,20 @@ export function createThreeTerrainScene(state: GameState) {
         const destination = destinations.get(unit.id) ?? new THREE.Vector3();
         destination.set(current.x, groundHeight(current.x, current.y), current.y);
         destinations.set(unit.id, destination);
-        liveActions.set(unit.id, current.action);
+        const target = current.targetId ? entities.get(current.targetId) : undefined;
+        const building = buildings.get(current.jobBuildingId ?? current.targetId ?? '');
+        const motion = motionFor(current, target?.kind, building?.kind);
+        workMotions.set(unit.id, motion);
+        const workTarget = target ?? building ?? (current.tx !== undefined && current.ty !== undefined ? { x: current.tx, y: current.ty } : undefined);
+        if (workTarget && motion !== 'idle') workTargets.set(unit.id, workTarget);
+        else workTargets.delete(unit.id);
         const bundle = bundles.get(unit.id);
-        if (bundle) bundle.visible = !!current.carry && current.carry.amount > 0;
+        if (bundle) {
+          bundle.visible = !!current.carry && current.carry.amount > 0;
+          const wood = current.carry?.resource === 'wood';
+          bundle.children[0].visible = !wood;
+          bundle.children[1].visible = wood;
+        }
       }
     },
     animateUnits(dt: number) {
@@ -1370,29 +1438,110 @@ export function createThreeTerrainScene(state: GameState) {
         if (!anchor.visible || !destination) continue;
         const dx = destination.x - anchor.position.x;
         const dz = destination.z - anchor.position.z;
-        const moving = anchor.position.distanceToSquared(destination) >= 0.00001;
-        const action = liveActions.get(unit.id) ?? 'idle';
-        const working = !moving && ['gathering', 'building', 'planting', 'working'].includes(action);
-        const eating = !moving && action === 'eating';
-        const rate = moving ? 9 : working ? 5 : eating ? 3 : 1.5;
-        const phase = (gaitPhases.get(unit.id) ?? 0) + Math.min(dt, 0.1) * rate;
-        gaitPhases.set(unit.id, phase);
-        for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
-          const swing = moving ? Math.sin(phase) * sign : 0;
-          const effort = Math.sin(phase + (side === 'L' ? 0 : 0.6));
-          const carrying = bundles.get(unit.id)?.visible === true;
-          const shoulder = carrying ? -0.55 : moving ? -swing * 0.24 : working ? -0.45 + effort * 0.35 : eating ? -0.65 : Math.sin(phase + sign) * 0.035;
-          const elbow = carrying ? -0.8 : moving ? Math.max(0, swing) * 0.15 : working ? -0.45 + effort * 0.22 : eating ? -1.05 + effort * 0.15 : -0.05;
-          for (const [name, angle] of [
-            ['Hip', swing * 0.32],
-            ['Knee', Math.max(0, -swing) * 0.4],
-            ['Shoulder', shoulder],
-            ['Elbow', elbow],
-          ] as const) {
-            const joint = anchor.getObjectByName(name + '_' + side);
-            if (joint && Math.abs(joint.rotation.x - angle) > 0.002) {
-              joint.rotation.x += (angle - joint.rotation.x) * blend;
-              changed = true;
+        const moving = Math.hypot(dx, dz) > .025;
+        const carrying = bundles.get(unit.id)?.visible === true;
+        const motion: Motion = carrying ? 'carry' : moving ? 'walk' : workMotions.get(unit.id) ?? 'idle';
+        const previous = motions.get(unit.id);
+        const start = motion === 'idle' && previous !== motion
+          ? (Array.from(unit.id).reduce((n, char) => (n * 31 + char.charCodeAt(0)) >>> 0, 0) % 100) / 100 * period.idle : 0;
+        const elapsed = (previous === motion ? (gaitPhases.get(unit.id) ?? start) : start) + Math.max(0, Math.min(dt, .1));
+        gaitPhases.set(unit.id, elapsed % period[motion]);
+        motions.set(unit.id, motion);
+        const cycle = (elapsed % period[motion]) / period[motion];
+        const phase = cycle * Math.PI * 2;
+        const actor = actorModels.get(unit.id);
+        if (actor) {
+          let lean = 0, bob = 0, sway = 0;
+          const walking = moving && (motion === 'walk' || motion === 'carry');
+          const bend = pulse(cycle, 0, .23, .68, 1);
+          const strike = pulse(cycle, 0, .58, .58, .82);
+          const hammer = pulse(cycle, .28, .4, .77, .93);
+          const placement = pulse(cycle, 0, .12, .21, .32);
+          const gesture = Math.sin(phase);
+          for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
+            const step = Math.sin(phase) * sign;
+            const effort = Math.sin(phase + (side === 'L' ? 0 : .6));
+            let hip = walking ? step * .34 : 0;
+            let knee = walking ? Math.max(0, -step) * .5 : 0;
+            let shoulder = walking ? -step * .28 : Math.sin(phase + sign) * .035;
+            let elbow = walking ? -.12 - Math.max(0, step) * .19 : -.07;
+            let armSide = 0;
+            switch (motion) {
+              case 'carry':
+                shoulder = -.48; elbow = -.85; armSide = side === 'L' ? .22 : -.22;
+                lean = .035; break;
+              case 'chop':
+                shoulder = side === 'R' ? -.40 - 1.45 * strike : -.3 - .45 * strike;
+                elbow = -.25 - .5 * strike; knee = .12 * (1 - strike); lean = .20 * (1 - strike);
+                break;
+              case 'mine':
+                shoulder = -.45 - (side === 'R' ? 1.3 : 1.0) * strike;
+                elbow = -.45 - .4 * strike; hip = -.15 * (1 - strike);
+                knee = .35 * (1 - strike); lean = .34 * (1 - strike); bob = -.075 * (1 - strike);
+                break;
+              case 'gather':
+                hip = -.5 * bend; knee = .91 * bend;
+                shoulder = -(side === 'R' ? .66 : .38) * bend;
+                elbow = -.15 - .28 * (1 - bend); lean = .28 * bend; bob = -.12 * bend;
+                break;
+              case 'build':
+                hip = -.20 * placement; knee = .35 * placement;
+                shoulder = -.6 * placement - .44 * hammer - (side === 'R' ? .65 * hammer * (.5 + .5 * Math.sin(elapsed * 13)) : 0);
+                elbow = -.55 * placement - .48 * hammer;
+                lean = .22 * placement + .10 * hammer; bob = -.05 * placement;
+                break;
+              case 'sow':
+                hip = -.27 * bend; knee = .52 * bend; lean = .24 * bend; bob = -.075 * bend;
+                shoulder = side === 'R' ? -.35 - .44 * bend : -.36 * bend;
+                elbow = -.4 * bend; armSide = side === 'R' ? .42 * pulse(cycle, .24, .4, .56, .79) : 0;
+                break;
+              case 'till':
+                hip = -.18 * bend; knee = .35 * bend; lean = .27 * bend; bob = -.05 * bend;
+                shoulder = -.5 * bend - .35 * gesture; elbow = -.45; break;
+              case 'fish':
+                shoulder = side === 'R' ? -.6 - .4 * strike : -.3 - .2 * strike;
+                elbow = -.6; lean = .12 * bend; break;
+              case 'work':
+                shoulder = -.45 + effort * .32; elbow = -.45 + effort * .21; lean = .06; break;
+              case 'eat':
+                shoulder = side === 'R' ? -.65 : -.22; elbow = side === 'R' ? -1.0 + effort * .15 : -.4; break;
+            }
+            for (const [name, angle] of [['Hip', hip], ['Knee', knee], ['Shoulder', shoulder], ['Elbow', elbow]] as const) {
+              const joint = actor.joints.get(name + '_' + side);
+              if (!joint) continue;
+              if (Math.abs(joint.rotation.x - angle) > .0005) {
+                joint.rotation.x += (angle - joint.rotation.x) * blend;
+                changed = true;
+              }
+              if (name === 'Shoulder') joint.rotation.z += (armSide - joint.rotation.z) * blend;
+            }
+          }
+          if (walking) { bob += .016 * (1 - Math.cos(phase * 2)); sway = .022 * Math.cos(phase); }
+          if (motion === 'idle') sway = .009 * gesture;
+          actor.model.rotation.x += (lean - actor.model.rotation.x) * blend;
+          actor.model.rotation.z += (sway - actor.model.rotation.z) * blend;
+          actor.model.position.y += (actor.ground + bob * actor.model.scale.y - actor.model.position.y) * blend;
+          if (carrying && actor.leftHand && actor.rightHand) {
+            const bundle = bundles.get(unit.id);
+            if (bundle) {
+              actor.leftHand.getWorldPosition(leftGrip);
+              actor.rightHand.getWorldPosition(rightGrip);
+              anchor.worldToLocal(leftGrip);
+              anchor.worldToLocal(rightGrip);
+              bundle.position.copy(leftGrip).add(rightGrip).multiplyScalar(.5);
+            }
+          }
+          changed = true;
+        }
+        if (!moving) {
+          anchor.position.copy(destination);
+          const target = workTargets.get(unit.id);
+          if (target && motion !== 'carry') {
+            const tx = target.x - anchor.position.x, tz = target.y - anchor.position.z;
+            if (Math.hypot(tx, tz) > .08) {
+              const angle = Math.atan2(tx, tz);
+              const delta = Math.atan2(Math.sin(angle - anchor.rotation.y), Math.cos(angle - anchor.rotation.y));
+              if (Math.abs(delta) > .002) { anchor.rotation.y += delta * blend; changed = true; }
             }
           }
         }
@@ -1443,6 +1592,8 @@ export function createThreeTerrainScene(state: GameState) {
       shoreMaterial.dispose();
       bundleGeometry.dispose();
       bundleMaterial.dispose();
+      carriedLogGeometry.dispose();
+      carriedLogMaterial.dispose();
       selectionGeometry.dispose();
       selectionMaterial.dispose();
       sun.shadow.dispose();
