@@ -184,8 +184,16 @@ for sign,side in [(-1,"L"),(1,"R")]:
 tail=pivot("Tail",(0,.50,.72))
 attach(limb("Tail base",(0,.50,.72),(0,.78,.56),.095,.105,fur),tail)
 attach(limb("Tail plume",(0,.78,.56),(0,1.07,.37),.105,.022,saddle),tail)
+# Preserve the unfused anatomy for the alpha variant.
+bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-anatomy-source.blend").resolve()))
+fuse_body({"Torso","Chest","Haunch"},fur,.023)
 bpy.ops.wm.save_as_mainfile(filepath=str((out/"wolf-prototype.blend").resolve()))
 bpy.ops.export_scene.gltf(filepath=str((out/"wolf-prototype.glb").resolve()),export_format="GLB")
+bpy.ops.wm.open_mainfile(filepath=str((out/"wolf-anatomy-source.blend").resolve()))
+fur=bpy.data.materials["Wolf ash coat"]
+light=bpy.data.materials["Wolf pale underside"]
+neck=bpy.data.objects["Neck"]
+
 
 
 # FAUNA.03 — alpha variant, derived from the wolf with a broader ruff,
@@ -209,6 +217,7 @@ for sign in [-1,1]:
     for i in range(3):
         tuft=limb("Ruff tuft",(sign*.12,-.43+i*.065,.91-i*.05),(sign*(.26-i*.018),-.32+i*.09,.78-i*.07),.075,.008,alpha_ruff)
         attach(tuft,neck)
+fuse_body({"Torso","Chest","Haunch"},alpha_coat,.023)
 fuse_body({"Torso","Chest","Haunch"},alpha_coat,.023)
 root=pivot("AlphaRoot",(0,0,0))
 for obj in list(bpy.context.scene.objects):
